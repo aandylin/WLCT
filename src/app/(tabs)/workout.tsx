@@ -3,12 +3,12 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Screen } from '@/components/Screen';
 import { UnitToggle } from '@/components/UnitToggle';
 import { HistoryView } from '@/components/workout/HistoryView';
-import { LogView } from '@/components/workout/LogView';
 import { ProgressView } from '@/components/workout/ProgressView';
+import { WorkoutView } from '@/components/workout/WorkoutView';
 import { C } from '@/lib/theme';
 
 const VIEWS = [
-  { key: 'log', label: 'Log' },
+  { key: 'workout', label: 'Workout' },
   { key: 'history', label: 'History' },
   { key: 'progress', label: 'Progress' },
 ] as const;
@@ -16,7 +16,7 @@ const VIEWS = [
 type ViewKey = (typeof VIEWS)[number]['key'];
 
 export default function WorkoutScreen() {
-  const [view, setView] = useState<ViewKey>('log');
+  const [view, setView] = useState<ViewKey>('workout');
 
   return (
     <Screen title="Workout" right={<UnitToggle />}>
@@ -34,7 +34,7 @@ export default function WorkoutScreen() {
         ))}
       </View>
       <View style={{ flex: 1 }}>
-        {view === 'log' && <LogView />}
+        {view === 'workout' && <WorkoutView />}
         {view === 'history' && <HistoryView />}
         {view === 'progress' && <ProgressView />}
       </View>

@@ -9,8 +9,7 @@ import { useAppStore } from '@/store/AppStore';
 
 // Phase 5 adds auth and a real profile row. Phase 6 adds trend charts and your own posts.
 export default function ProfileScreen() {
-  const { sets, meals } = useAppStore();
-  const workoutDays = new Set(sets.map((x) => x.date)).size;
+  const { workouts, sets, meals } = useAppStore();
 
   return (
     <Screen title="Profile">
@@ -26,7 +25,7 @@ export default function ProfileScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', marginTop: 20 }}>
-          <View style={st.stat}><Text style={st.statVal}>{workoutDays}</Text><Text style={st.statLbl}>Workout days</Text></View>
+          <View style={st.stat}><Text style={st.statVal}>{workouts.length}</Text><Text style={st.statLbl}>Workouts</Text></View>
           <View style={st.stat}><Text style={st.statVal}>{sets.length}</Text><Text style={st.statLbl}>Sets logged</Text></View>
           <View style={st.stat}><Text style={st.statVal}>{meals.length}</Text><Text style={st.statLbl}>Meals logged</Text></View>
         </View>

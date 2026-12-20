@@ -1,51 +1,59 @@
-import React, { useMemo } from 'react';
-import { Alert, SectionList, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import React from 'react';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { confirmAction } from '@/lib/dialog';
 import { st } from '@/lib/styles';
-import type { WorkoutSet } from '@/lib/types';
+import { C } from '@/lib/theme';
+import { e1rm, formatDuration } from '@/lib/utils';
+import { workoutVolume } from '@/lib/workouts';
 import { useAppStore } from '@/store/AppStore';
 
-type Section = { title: string; vol: number; data: WorkoutSet[] };
-
 export function HistoryView() {
-  const { sets, unit, show, delSet } = useAppStore();
+  const { workouts, unit, show, deleteWorkout } = useAppStore();
+  const list = [...workouts].sort((a, b) => b.startedAt - a.startedAt);
 
-  const sections = useMemo<Section[]>(() => {
-    const byDay: Record<string, WorkoutSet[]> = {};
-    sets.forEach((s) => (byDay[s.date] = byDay[s.date] || []).push(s));
-    return Object.keys(byDay).sort().reverse().map((d) => ({
-      title: d,
-      vol: byDay[d].reduce((a, s) => a + s.weight * s.reps, 0),
-      data: [...byDay[d]].sort((a, b) => a.ts - b.ts),
-    }));
-  }, [sets]);
-
-  if (!sets.length) return <Text style={st.empty}>Your workouts will show up here once you log a set.</Text>;
+  if (!list.length) return <Text style={st.empty}>Your finished workouts will show up here.</Text>;
 
   return (
-    <SectionList<WorkoutSet, Section>
-      sections={sections}
-      keyExtractor={(s) => s.id}
+    <FlatList
+      data={list}
+      keyExtractor={(w) => w.id}
       contentContainerStyle={{ padding: 16 }}
-      renderSectionHeader={({ section }) => (
-        <View style={st.secHead}>
-          <Text style={st.secTitle}>{section.title}</Text>
-          <Text style={st.dim}>{Math.round(show(section.vol)).toLocaleString()} {unit} volume</Text>
+      renderItem={({ item: w }) => (
+        <View style={s.card}>
+          <View style={s.head}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.rowMain}>{w.title}</Text>
+              <Text style={st.dim}>
+                {w.date}
+                {w.endedAt ? ` · ${formatDuration(w.endedAt - w.startedAt)}` : ''}
+                {` · ${Math.round(show(workoutVolume(w))).toLocaleString()} ${unit}`}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => confirmAction('Delete workout?', `${w.title} on ${w.date} will be removed.`, 'Delete', () => deleteWorkout(w.id), true)}
+              accessibilityLabel={`Delete ${w.title}`}
+            >
+              <Ionicons name="trash-outline" size={20} color={C.dim} />
+            </TouchableOpacity>
+          </View>
+          {w.exercises.map((e) => {
+            const best = e.sets.reduce((a, b) => (e1rm(b.weight, b.reps) > e1rm(a.weight, a.reps) ? b : a));
+            return (
+              <View key={e.id} style={s.exRow}>
+                <Text style={[st.dim, { flex: 1 }]}>{e.sets.length} × {e.name}</Text>
+                <Text style={st.dim}>{show(best.weight)} {unit} × {best.reps}</Text>
+              </View>
+            );
+          })}
         </View>
-      )}
-      renderItem={({ item }) => (
-        <TouchableOpacity
-          style={st.row}
-          onLongPress={() =>
-            Alert.alert('Delete set?', `${item.exercise} ${show(item.weight)} ${unit} × ${item.reps}`, [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Delete', style: 'destructive', onPress: () => delSet(item.id) },
-            ])
-          }
-        >
-          <Text style={[st.rowMain, { flex: 1 }]}>{item.exercise}</Text>
-          <Text style={st.dim}>{show(item.weight)} {unit} × {item.reps}</Text>
-        </TouchableOpacity>
       )}
     />
   );
 }
+
+const s = StyleSheet.create({
+  card: { backgroundColor: C.card, borderRadius: 12, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: C.border },
+  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
+  exRow: { flexDirection: 'row', paddingVertical: 3 },
+});
