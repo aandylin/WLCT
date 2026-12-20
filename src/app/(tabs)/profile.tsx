@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Link } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Screen } from '@/components/Screen';
@@ -29,6 +30,12 @@ export default function ProfileScreen() {
           <View style={st.stat}><Text style={st.statVal}>{sets.length}</Text><Text style={st.statLbl}>Sets logged</Text></View>
           <View style={st.stat}><Text style={st.statVal}>{meals.length}</Text><Text style={st.statLbl}>Meals logged</Text></View>
         </View>
+
+        {__DEV__ && (
+          <Link href="/supabase-check" style={{ color: C.accent, marginTop: 20, fontSize: 15 }}>
+            Dev: Supabase check
+          </Link>
+        )}
 
         <Text style={[st.label, { marginTop: 28 }]}>Trends</Text>
         <Text style={st.dim}>Weekly volume and calorie charts will appear here.</Text>
