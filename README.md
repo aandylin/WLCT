@@ -7,5 +7,3 @@ Log your lifts and meals in one app!
 Built for iOS and Andriod by Andy Lin
 
 Your progress measured.
-
-shutter[Shutter at bottom] --> photo[Resize JPEG] --> gemini[Gemini Flash] --> review[Editable macros] --> save[AsyncStorage meals] --> today[Today totals on Food tab]

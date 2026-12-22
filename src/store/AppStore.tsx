@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { LoggedSet, Meal, Unit, Workout, WorkoutSet } from '@/lib/types';
+import type {
+  LoggedSet, Meal, Routine, RoutineFolder, Unit, Workout, WorkoutSet, WorkoutTemplate,
+} from '@/lib/types';
 import { LB, r1, today, uid } from '@/lib/utils';
 import { defaultTitle, flattenSets, legacySetsToWorkouts } from '@/lib/workouts';
 
@@ -13,6 +15,8 @@ type Persisted = {
   unit: Unit;
   meals: Meal[];
   restSeconds: number;
+  routines?: Routine[];
+  folders?: RoutineFolder[];
 };
 
 type NewMeal = Omit<Meal, 'id' | 'date' | 'ts'>;
@@ -30,12 +34,21 @@ type Store = {
   exercises: string[]; // exercise names you have logged, most used first
   restSeconds: number;
   setRestSeconds: (s: number) => void;
-  startWorkout: (template?: Workout) => void;
+  startWorkout: (template?: WorkoutTemplate) => void;
   updateActive: (fn: (w: Workout) => Workout) => void;
   discardActive: () => void;
   finishActive: () => Workout | null;
   deleteWorkout: (id: string) => void;
   lastPerformance: (exerciseName: string) => LoggedSet[] | undefined;
+
+  folders: RoutineFolder[];
+  routines: Routine[];
+  addFolder: (name: string) => string;
+  renameFolder: (id: string, name: string) => void;
+  deleteFolder: (id: string) => void; // routines inside are kept and become unfiled
+  saveRoutine: (r: Routine) => void; // add or replace by id
+  deleteRoutine: (id: string) => void;
+  saveWorkoutAsRoutine: (w: Workout) => void;
 
   meals: Meal[];
   addMeal: (m: NewMeal) => void;
@@ -48,6 +61,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [active, setActive] = useState<Workout | null>(null);
   const [meals, setMeals] = useState<Meal[]>([]);
+  const [routines, setRoutines] = useState<Routine[]>([]);
+  const [folders, setFolders] = useState<RoutineFolder[]>([]);
   const [unit, setUnit] = useState<Unit>('lb');
   const [restSeconds, setRestSeconds] = useState(90);
   const [loaded, setLoaded] = useState(false);
@@ -62,6 +77,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           setActive(d.active || null);
           setUnit(d.unit || 'lb');
           setMeals(d.meals || []);
+          setRoutines(d.routines || []);
+          setFolders(d.folders || []);
           setRestSeconds(typeof d.restSeconds === 'number' ? d.restSeconds : 90);
         } else {
           const old = await AsyncStorage.getItem(LEGACY_KEY);
@@ -82,9 +99,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loaded) return;
-    const data: Persisted = { workouts, active, unit, meals, restSeconds };
+    const data: Persisted = { workouts, active, unit, meals, restSeconds, routines, folders };
     AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
-  }, [workouts, active, unit, meals, restSeconds, loaded]);
+  }, [workouts, active, unit, meals, restSeconds, routines, folders, loaded]);
 
   const show = useCallback((kg: number) => r1(unit === 'kg' ? kg : kg * LB), [unit]);
   const toKg = useCallback((v: number) => (unit === 'kg' ? v : v / LB), [unit]);
@@ -108,11 +125,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [workouts],
   );
 
-  const startWorkout = (template?: Workout) => {
+  const startWorkout = (template?: WorkoutTemplate) => {
     const now = Date.now();
     setActive({
       id: uid(),
-      title: defaultTitle(now),
+      title: template?.title || defaultTitle(now),
       date: today(),
       startedAt: now,
       exercises: (template?.exercises || []).map((e) => ({
@@ -144,6 +161,32 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     finishActive,
     deleteWorkout: (id) => setWorkouts((p) => p.filter((w) => w.id !== id)),
     lastPerformance,
+    folders,
+    routines,
+    addFolder: (name) => {
+      const id = uid();
+      setFolders((p) => [...p, { id, name: name.trim(), createdAt: Date.now() }]);
+      return id;
+    },
+    renameFolder: (id, name) => setFolders((p) => p.map((f) => (f.id === id ? { ...f, name: name.trim() } : f))),
+    deleteFolder: (id) => {
+      setFolders((p) => p.filter((f) => f.id !== id));
+      setRoutines((p) => p.map((r) => (r.folderId === id ? { ...r, folderId: null } : r)));
+    },
+    saveRoutine: (r) =>
+      setRoutines((p) => (p.some((x) => x.id === r.id) ? p.map((x) => (x.id === r.id ? r : x)) : [...p, r])),
+    deleteRoutine: (id) => setRoutines((p) => p.filter((r) => r.id !== id)),
+    saveWorkoutAsRoutine: (w) =>
+      setRoutines((p) => [
+        ...p,
+        {
+          id: uid(), name: w.title, folderId: null, createdAt: Date.now(),
+          exercises: w.exercises.map((e) => ({
+            id: uid(), name: e.name,
+            sets: e.sets.map((s) => ({ id: uid(), weight: s.weight, reps: s.reps })),
+          })),
+        },
+      ]),
     meals,
     addMeal: (m) => setMeals((p) => [...p, { id: uid(), date: today(), ts: Date.now(), ...m }]),
     delMeal: (id) => setMeals((p) => p.filter((m) => m.id !== id)),

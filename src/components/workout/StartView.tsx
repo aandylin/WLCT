@@ -3,34 +3,38 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
 import { useAppStore } from '@/store/AppStore';
+import { RoutineList } from './RoutineList';
 
 export function StartView() {
   const { workouts, startWorkout } = useAppStore();
   const last = workouts.length ? [...workouts].sort((a, b) => b.startedAt - a.startedAt)[0] : null;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16 }}>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <Text style={st.label}>Quick start</Text>
       <TouchableOpacity style={[st.primary, { marginTop: 0 }]} onPress={() => startWorkout()}>
         <Text style={st.primaryTxt}>Start empty workout</Text>
       </TouchableOpacity>
 
+      <View style={{ marginTop: 28 }}>
+        <RoutineList />
+      </View>
+
       {last && (
         <>
-          <Text style={[st.label, { marginTop: 28 }]}>Last workout</Text>
+          <Text style={[st.label, { marginTop: 24 }]}>Last workout</Text>
           <View style={s.card}>
             <Text style={st.rowMain}>{last.title}</Text>
             <Text style={[st.dim, { marginTop: 2 }]}>{last.date}</Text>
             <Text style={[st.dim, { marginTop: 8 }]}>
               {last.exercises.map((e) => `${e.sets.length} × ${e.name}`).join('\n')}
             </Text>
-            <TouchableOpacity style={s.repeat} onPress={() => startWorkout(last)}>
+            <TouchableOpacity style={s.repeat} onPress={() => startWorkout({ exercises: last.exercises })}>
               <Text style={{ color: C.accent, fontWeight: '700' }}>Repeat this workout</Text>
             </TouchableOpacity>
           </View>
         </>
       )}
-      {!last && <Text style={st.empty}>No workouts yet. Start one and add your first exercise.</Text>}
     </ScrollView>
   );
 }
