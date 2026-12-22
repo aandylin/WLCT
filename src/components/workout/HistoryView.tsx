@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { confirmAction } from '@/lib/dialog';
+import { confirmAction, notify } from '@/lib/dialog';
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
 import { e1rm, formatDuration } from '@/lib/utils';
@@ -9,7 +9,7 @@ import { workoutVolume } from '@/lib/workouts';
 import { useAppStore } from '@/store/AppStore';
 
 export function HistoryView() {
-  const { workouts, unit, show, deleteWorkout } = useAppStore();
+  const { workouts, unit, show, deleteWorkout, saveWorkoutAsRoutine } = useAppStore();
   const list = [...workouts].sort((a, b) => b.startedAt - a.startedAt);
 
   if (!list.length) return <Text style={st.empty}>Your finished workouts will show up here.</Text>;
@@ -30,6 +30,16 @@ export function HistoryView() {
                 {` · ${Math.round(show(workoutVolume(w))).toLocaleString()} ${unit}`}
               </Text>
             </View>
+            <TouchableOpacity
+              onPress={() => {
+                saveWorkoutAsRoutine(w);
+                notify('Saved as routine', `"${w.title}" is now in your routines.`);
+              }}
+              accessibilityLabel={`Save ${w.title} as a routine`}
+              style={{ padding: 6, marginRight: 4 }}
+            >
+              <Ionicons name="bookmark-outline" size={20} color={C.dim} />
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={() => confirmAction('Delete workout?', `${w.title} on ${w.date} will be removed.`, 'Delete', () => deleteWorkout(w.id), true)}
               accessibilityLabel={`Delete ${w.title}`}

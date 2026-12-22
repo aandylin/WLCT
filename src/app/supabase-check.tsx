@@ -49,8 +49,8 @@ export default function SupabaseCheck() {
     if (!u.user) return say('FAIL not signed in');
     const uidv = u.user.id;
 
-    const ex = await supabase.from('exercises').select('*', { count: 'exact', head: true });
-    say(ex.error ? `FAIL exercises: ${ex.error.message}` : `OK  exercises visible: ${ex.count} (expected 13 from the seed)`);
+    const ex = await supabase.from('exercises').select('id', { count: 'exact' }).limit(1);
+    say(ex.error ? `FAIL exercises: ${ex.error.message || '(no message)'} | code ${ex.error.code || '-'} | HTTP ${ex.status}` : `OK  exercises visible: ${ex.count} (expected 13 from the seed)`);
 
     const pr = await supabase.from('profiles').select('username').eq('id', uidv).single();
     say(pr.error ? `FAIL profile row: ${pr.error.message}` : `OK  profile auto-created: @${pr.data.username}`);

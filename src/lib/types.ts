@@ -34,6 +34,24 @@ export type Workout = {
   exercises: WorkoutExercise[];
 };
 
+// Routines: reusable workout plans, optionally grouped into folders. Weights are kg.
+export type RoutineSet = { id: string; weight: number; reps: number };
+export type RoutineExercise = { id: string; name: string; sets: RoutineSet[] };
+export type RoutineFolder = { id: string; name: string; createdAt: number };
+export type Routine = {
+  id: string;
+  name: string;
+  folderId: string | null; // null = not in a folder
+  exercises: RoutineExercise[];
+  createdAt: number;
+};
+
+// Anything a workout can be started from: a routine, a past workout, a program day.
+export type WorkoutTemplate = {
+  title?: string;
+  exercises: { name: string; sets: { weight: number; reps: number }[] }[];
+};
+
 export type FoodItem = {
   name: string;
   portion?: string;
