@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import React from 'react';
-import { ColorValue, Pressable, StyleSheet, View } from 'react-native';
+import { ColorValue, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { C } from '@/lib/theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -34,7 +34,8 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.dim,
-        tabBarStyle: { backgroundColor: C.card, borderTopColor: C.border },
+        // The default web height clips the labels, so give it a little more room there.
+        tabBarStyle: { backgroundColor: C.card, borderTopColor: C.border, ...(Platform.OS === 'web' ? { height: 62 } : null) },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >

@@ -5,6 +5,7 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { UnitColumnLabel } from '@/components/UnitSheet';
 import { ExercisePicker } from '@/components/workout/ExercisePicker';
 import { confirmAction, notify } from '@/lib/dialog';
 import { st } from '@/lib/styles';
@@ -21,7 +22,7 @@ function TargetSetRow({ index, set, onChange }: { index: number; set: RoutineSet
     <View style={s.setRow}>
       <Text style={s.setNum}>{index + 1}</Text>
       <TextInput
-        style={s.cell} value={w} keyboardType="decimal-pad" placeholder={unit} placeholderTextColor={C.dim}
+        style={s.cell} value={w} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={C.dim}
         accessibilityLabel={`Set ${index + 1} target weight in ${unit}`}
         onChangeText={(t) => {
           setW(t);
@@ -30,7 +31,7 @@ function TargetSetRow({ index, set, onChange }: { index: number; set: RoutineSet
         }}
       />
       <TextInput
-        style={s.cell} value={r} keyboardType="number-pad" placeholder="reps" placeholderTextColor={C.dim}
+        style={s.cell} value={r} keyboardType="number-pad" placeholder="0" placeholderTextColor={C.dim}
         accessibilityLabel={`Set ${index + 1} target reps`}
         onChangeText={(t) => {
           setR(t);
@@ -115,7 +116,7 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
           </ScrollView>
           {folders.length === 0 && <Text style={[st.dim, { marginTop: 6 }]}>Create folders from the Routines header to organize routines.</Text>}
 
-          <Text style={[st.label, { marginTop: 20 }]}>Exercises ({unit})</Text>
+          <Text style={[st.label, { marginTop: 20 }]}>Exercises</Text>
           {exercises.length === 0 && <Text style={st.dim}>No exercises yet.</Text>}
           {exercises.map((e, i) => (
             <View key={e.id} style={s.card}>
@@ -133,6 +134,11 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
                 >
                   <Ionicons name="trash-outline" size={20} color={C.dim} />
                 </TouchableOpacity>
+              </View>
+              <View style={s.colHead}>
+                <Text style={[s.colTxt, { width: 28 }]}>Sets</Text>
+                <UnitColumnLabel style={s.colCell} />
+                <Text style={[s.colTxt, s.colCell, { textAlign: 'center' }]}>Reps</Text>
               </View>
               {e.sets.map((set, k) => (
                 <TargetSetRow
@@ -188,10 +194,13 @@ const s = StyleSheet.create({
   exHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   exName: { color: C.accent, fontSize: 17, fontWeight: '800', flex: 1, marginRight: 8 },
   icon: { padding: 6 },
+  colHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  colTxt: { color: C.dim, fontSize: 12, fontWeight: '600' },
+  colCell: { flex: 1, minWidth: 0, marginHorizontal: 4 },
   setRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   setNum: { width: 28, color: C.text, fontWeight: '700' },
   cell: {
-    flex: 1, backgroundColor: C.bg, color: C.text, borderRadius: 8, textAlign: 'center',
+    flex: 1, minWidth: 0, backgroundColor: C.bg, color: C.text, borderRadius: 8, textAlign: 'center',
     fontSize: 16, fontWeight: '600', paddingVertical: 8, marginHorizontal: 4,
   },
   smallBtn: { backgroundColor: C.bg, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },

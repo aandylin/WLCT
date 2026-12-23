@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, Vibration, View,
 } from 'react-native';
+import { UnitColumnLabel } from '@/components/UnitSheet';
 import { confirmAction, notify } from '@/lib/dialog';
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
@@ -203,8 +204,8 @@ export function ActiveWorkout() {
               <View style={s.colHead}>
                 <Text style={[s.colTxt, { width: 28 }]}>Set</Text>
                 <Text style={[s.colTxt, { flex: 1 }]}>Previous</Text>
-                <Text style={[s.colTxt, { flex: 1, textAlign: 'center' }]}>{unit}</Text>
-                <Text style={[s.colTxt, { flex: 1, textAlign: 'center' }]}>Reps</Text>
+                <UnitColumnLabel style={{ flex: 1, marginHorizontal: 4 }} />
+                <Text style={[s.colTxt, { flex: 1, marginHorizontal: 4, textAlign: 'center' }]}>Reps</Text>
                 <View style={{ width: 44 }} />
               </View>
               {e.sets.map((set, i) => (
@@ -265,7 +266,7 @@ export function ActiveWorkout() {
 
 const s = StyleSheet.create({
   headRow: { flexDirection: 'row', alignItems: 'center' },
-  titleInput: { flex: 1, color: C.text, fontSize: 20, fontWeight: '800', paddingVertical: 6, marginRight: 12 },
+  titleInput: { flex: 1, minWidth: 0, color: C.text, fontSize: 20, fontWeight: '800', paddingVertical: 6, marginRight: 12 },
   finishBtn: { backgroundColor: C.good, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 },
   finishTxt: { color: '#0f1115', fontWeight: '800', fontSize: 15 },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginBottom: 16 },
@@ -279,7 +280,7 @@ const s = StyleSheet.create({
   setNum: { width: 28, color: C.text, fontWeight: '700' },
   prev: { flex: 1, color: C.dim, fontSize: 14 },
   cell: {
-    flex: 1, backgroundColor: C.bg, color: C.text, borderRadius: 8, textAlign: 'center',
+    flex: 1, minWidth: 0, backgroundColor: C.bg, color: C.text, borderRadius: 8, textAlign: 'center',
     fontSize: 16, fontWeight: '600', paddingVertical: 8, marginHorizontal: 4,
   },
   check: {

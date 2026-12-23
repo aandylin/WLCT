@@ -14,6 +14,10 @@ export const st = StyleSheet.create({
   chipTxt: { color: C.text, fontSize: 13, fontWeight: '600' },
   hint: { color: C.good, fontSize: 13, marginTop: 10 },
   primary: { backgroundColor: C.accent, borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 20 },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', 
+    backgroundColor: C.accent, paddingVertical: 6, paddingHorizontal: 16, borderRadius: 12,
+    gap: 8, marginTop: 12,
+  },
   primaryTxt: { color: '#fff', fontWeight: '800', fontSize: 16 },
   row: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 10,
@@ -38,4 +42,5 @@ export const st = StyleSheet.create({
   barVal: { color: C.dim, fontSize: 10, marginBottom: 4 },
   barLbl: { color: C.dim, fontSize: 9, marginTop: 4 },
   empty: { color: C.dim, fontSize: 15, textAlign: 'center', marginTop: 48, paddingHorizontal: 24, lineHeight: 22 },
+
 });

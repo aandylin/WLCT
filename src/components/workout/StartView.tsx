@@ -1,4 +1,5 @@
 import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
@@ -12,9 +13,12 @@ export function StartView() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <Text style={st.label}>Quick start</Text>
-      <TouchableOpacity style={[st.primary, { marginTop: 0 }]} onPress={() => startWorkout()}>
-        <Text style={st.primaryTxt}>Start empty workout</Text>
-      </TouchableOpacity>
+      <View style={st.primaryBtn}>
+        <TouchableOpacity style={[st.primaryBtn, { marginTop: 0 }]} onPress={() => startWorkout()}>
+          <Ionicons name="add" size={18} color={C.text} />
+          <Text style={st.primaryTxt}>Start Empty Workout</Text>
+        </TouchableOpacity>
+      </View>
 
       <View style={{ marginTop: 28 }}>
         <RoutineList />

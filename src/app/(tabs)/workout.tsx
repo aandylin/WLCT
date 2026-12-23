@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Screen } from '@/components/Screen';
-import { UnitToggle } from '@/components/UnitToggle';
 import { HistoryView } from '@/components/workout/HistoryView';
 import { ProgressView } from '@/components/workout/ProgressView';
 import { WorkoutView } from '@/components/workout/WorkoutView';
@@ -19,7 +18,7 @@ export default function WorkoutScreen() {
   const [view, setView] = useState<ViewKey>('workout');
 
   return (
-    <Screen title="Workout" right={<UnitToggle />}>
+    <Screen title="Workout">
       <View style={s.seg}>
         {VIEWS.map((v) => (
           <TouchableOpacity
