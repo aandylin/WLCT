@@ -135,7 +135,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       exercises: (template?.exercises || []).map((e) => ({
         id: uid(),
         name: e.name,
-        sets: e.sets.map((s) => ({ id: uid(), weight: s.weight, reps: s.reps, done: false })),
+        repRange: e.repRange,
+        sets: e.sets.map((s) => ({
+          id: uid(), weight: s.weight, reps: e.repRange ? 0 : s.reps, done: false,
+          type: s.type, repsMin: s.repsMin, repsMax: s.repsMax,
+        })),
       })),
     });
   };
@@ -182,8 +186,11 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         {
           id: uid(), name: w.title, folderId: null, createdAt: Date.now(),
           exercises: w.exercises.map((e) => ({
-            id: uid(), name: e.name,
-            sets: e.sets.map((s) => ({ id: uid(), weight: s.weight, reps: s.reps })),
+            id: uid(), name: e.name, repRange: e.repRange,
+            sets: e.sets.map((s) => ({
+              id: uid(), weight: s.weight, reps: s.reps,
+              type: s.type, repsMin: s.repsMin, repsMax: s.repsMax,
+            })),
           })),
         },
       ]),

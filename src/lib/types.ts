@@ -11,17 +11,31 @@ export type WorkoutSet = {
   reps: number;
 };
 
+export type SetType = 'normal' | 'warmup' | 'drop' | 'failure';
+
+// Optional per-set details. A missing type means a normal set.
+// `typed` marks values entered just now. Each entry remembers the value it replaced,
+// so clearing the box brings the old (grey) value back.
+export type SetField = 'weight' | 'reps' | 'repsMin' | 'repsMax';
+type SetExtras = {
+  type?: SetType;
+  repsMin?: number;
+  repsMax?: number;
+  typed?: Partial<Record<SetField, number>>;
+};
+
 // A workout session: exercises, each with a list of sets. Weights are kg.
 export type LoggedSet = {
   id: string;
   weight: number;
   reps: number;
   done: boolean;
-};
+} & SetExtras;
 
 export type WorkoutExercise = {
   id: string;
   name: string;
+  repRange?: boolean;
   sets: LoggedSet[];
 };
 
@@ -35,8 +49,8 @@ export type Workout = {
 };
 
 // Routines: reusable workout plans, optionally grouped into folders. Weights are kg.
-export type RoutineSet = { id: string; weight: number; reps: number };
-export type RoutineExercise = { id: string; name: string; sets: RoutineSet[] };
+export type RoutineSet = { id: string; weight: number; reps: number } & SetExtras;
+export type RoutineExercise = { id: string; name: string; repRange?: boolean; sets: RoutineSet[] };
 export type RoutineFolder = { id: string; name: string; createdAt: number };
 export type Routine = {
   id: string;
@@ -49,7 +63,7 @@ export type Routine = {
 // Anything a workout can be started from: a routine, a past workout, a program day.
 export type WorkoutTemplate = {
   title?: string;
-  exercises: { name: string; sets: { weight: number; reps: number }[] }[];
+  exercises: { name: string; repRange?: boolean; sets: ({ weight: number; reps: number } & SetExtras)[] }[];
 };
 
 export type FoodItem = {

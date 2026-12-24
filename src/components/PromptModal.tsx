@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  KeyboardTypeOptions, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View,
+} from 'react-native';
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
 
@@ -9,12 +11,13 @@ type Props = {
   initial?: string;
   placeholder?: string;
   confirmLabel?: string;
+  keyboardType?: KeyboardTypeOptions;
   onCancel: () => void;
   onSubmit: (value: string) => void;
 };
 
 // Cross-platform text prompt (Alert.prompt is iOS-only).
-export function PromptModal({ visible, title, initial = '', placeholder, confirmLabel = 'Save', onCancel, onSubmit }: Props) {
+export function PromptModal({ visible, title, initial = '', placeholder, confirmLabel = 'Save', keyboardType, onCancel, onSubmit }: Props) {
   const [text, setText] = useState(initial);
   useEffect(() => {
     if (visible) setText(initial);
@@ -37,6 +40,7 @@ export function PromptModal({ visible, title, initial = '', placeholder, confirm
             placeholder={placeholder}
             placeholderTextColor={C.dim}
             autoFocus
+            keyboardType={keyboardType}
             maxLength={60}
             returnKeyType="done"
             onSubmitEditing={submit}
