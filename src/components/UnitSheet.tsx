@@ -1,30 +1,37 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Keyboard, StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { C } from '@/lib/theme';
 import type { Unit } from '@/lib/types';
 import { useAppStore } from '@/store/AppStore';
 import { BottomSheet } from './BottomSheet';
 
-const NAMES: Record<Unit, string> = { lb: 'lbs', kg: 'kg' };
+// Pop-ups behind the tappable column headings (weight unit and reps type).
 
-function UnitSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { unit, setUnit } = useAppStore();
-  const [page, setPage] = useState<'main' | 'unit'>('main');
+type Option = { value: string; label: string };
 
-  useEffect(() => {
-    if (visible) setPage('main');
-  }, [visible]);
+type OptionSheetProps = {
+  title: string; // e.g. "Weight unit"
+  value: string;
+  options: Option[];
+  onSelect: (value: string) => void;
+  onClose: () => void;
+};
+
+// Page 1 shows the current value; tapping it goes to page 2 with the choices.
+function OptionSheet({ title, value, options, onSelect, onClose }: OptionSheetProps) {
+  const [page, setPage] = useState<'main' | 'choose'>('main');
+  const current = options.find((o) => o.value === value)?.label;
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} onBack={page === 'unit' ? () => setPage('main') : undefined}>
+    <BottomSheet visible onClose={onClose} onBack={page === 'choose' ? () => setPage('main') : undefined}>
       {page === 'main' ? (
         <>
           <Text style={s.title}>Options</Text>
-          <TouchableOpacity style={s.row} onPress={() => setPage('unit')} accessibilityRole="button">
-            <Text style={s.rowTxt}>Weight unit</Text>
+          <TouchableOpacity style={s.row} onPress={() => setPage('choose')} accessibilityRole="button">
+            <Text style={s.rowTxt}>{title}</Text>
             <View style={s.right}>
-              <Text style={s.value}>{NAMES[unit]}</Text>
+              <Text style={s.value}>{current}</Text>
               <Ionicons name="chevron-forward" size={18} color={C.dim} />
             </View>
           </TouchableOpacity>
@@ -35,21 +42,21 @@ function UnitSheet({ visible, onClose }: { visible: boolean; onClose: () => void
             <TouchableOpacity style={s.back} onPress={() => setPage('main')} accessibilityLabel="Back">
               <Ionicons name="chevron-back" size={24} color={C.text} />
             </TouchableOpacity>
-            <Text style={s.title}>Weight unit</Text>
+            <Text style={s.title}>{title}</Text>
           </View>
-          {(['lb', 'kg'] as Unit[]).map((u) => (
+          {options.map((o) => (
             <TouchableOpacity
-              key={u}
+              key={o.value}
               style={s.row}
               onPress={() => {
-                setUnit(u);
+                onSelect(o.value);
                 setPage('main');
               }}
               accessibilityRole="radio"
-              accessibilityState={{ checked: unit === u }}
+              accessibilityState={{ checked: value === o.value }}
             >
-              <Text style={s.rowTxt}>{NAMES[u]}</Text>
-              {unit === u && <Ionicons name="checkmark" size={22} color={C.accent} />}
+              <Text style={s.rowTxt}>{o.label}</Text>
+              {value === o.value && <Ionicons name="checkmark" size={22} color={C.accent} />}
             </TouchableOpacity>
           ))}
         </>
@@ -58,11 +65,14 @@ function UnitSheet({ visible, onClose }: { visible: boolean; onClose: () => void
   );
 }
 
-// The tappable "LBS" / "KG" column heading above weight inputs.
-export function UnitColumnLabel({ style }: { style?: StyleProp<ViewStyle> }) {
-  const { unit } = useAppStore();
-  const [open, setOpen] = useState(false);
+type ColumnLabelProps = OptionSheetProps & {
+  text: string;
+  a11y: string;
+  style?: StyleProp<ViewStyle>;
+};
 
+function ColumnLabel({ text, a11y, style, onClose, ...sheet }: Omit<ColumnLabelProps, 'onClose'> & { onClose?: () => void }) {
+  const [open, setOpen] = useState(false);
   return (
     <>
       <TouchableOpacity
@@ -73,13 +83,55 @@ export function UnitColumnLabel({ style }: { style?: StyleProp<ViewStyle> }) {
         }}
         hitSlop={10}
         accessibilityRole="button"
-        accessibilityLabel={`Weight unit is ${NAMES[unit]}. Tap to change.`}
+        accessibilityLabel={a11y}
       >
-        <Text style={s.labelTxt}>{NAMES[unit].toUpperCase()}</Text>
+        <Text style={s.labelTxt} numberOfLines={1}>{text}</Text>
         <Ionicons name="chevron-down" size={12} color={C.accent} style={{ marginLeft: 3 }} />
       </TouchableOpacity>
-      <UnitSheet visible={open} onClose={() => setOpen(false)} />
+      {open && (
+        <OptionSheet
+          {...sheet}
+          onClose={() => {
+            setOpen(false);
+            onClose?.();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+const UNIT_NAMES: Record<Unit, string> = { lb: 'lbs', kg: 'kg' };
+
+export function UnitColumnLabel({ style }: { style?: StyleProp<ViewStyle> }) {
+  const { unit, setUnit } = useAppStore();
+  return (
+    <ColumnLabel
+      style={style}
+      text={UNIT_NAMES[unit].toUpperCase()}
+      a11y={`Weight unit is ${UNIT_NAMES[unit]}. Tap to change.`}
+      title="Weight unit"
+      value={unit}
+      options={[{ value: 'lb', label: 'lbs' }, { value: 'kg', label: 'kg' }]}
+      onSelect={(v) => setUnit(v as Unit)}
+    />
+  );
+}
+
+type RepsProps = { range: boolean; onChange: (range: boolean) => void; style?: StyleProp<ViewStyle> };
+
+// Applies to one exercise, not the whole app.
+export function RepsColumnLabel({ range, onChange, style }: RepsProps) {
+  return (
+    <ColumnLabel
+      style={style}
+      text={range ? 'REP RANGE' : 'REPS'}
+      a11y={`Reps type is ${range ? 'rep range' : 'reps'}. Tap to change.`}
+      title="Reps type"
+      value={range ? 'range' : 'reps'}
+      options={[{ value: 'reps', label: 'Reps' }, { value: 'range', label: 'Rep range' }]}
+      onSelect={(v) => onChange(v === 'range')}
+    />
   );
 }
 

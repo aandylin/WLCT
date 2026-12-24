@@ -5,41 +5,51 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { UnitColumnLabel } from '@/components/UnitSheet';
+import { ExerciseMenu } from '@/components/ExerciseMenu';
+import { RangeInputs, ValueInput } from '@/components/inputs';
+import { moveItem, ReorderModal } from '@/components/ReorderModal';
+import { SetTypeButton } from '@/components/SetTypeButton';
+import { SwipeToDelete } from '@/components/SwipeToDelete';
+import { RepsColumnLabel, UnitColumnLabel } from '@/components/UnitSheet';
 import { ExercisePicker } from '@/components/workout/ExercisePicker';
 import { confirmAction, notify } from '@/lib/dialog';
+import { setNumbers } from '@/lib/sets';
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
 import type { RoutineExercise, RoutineSet } from '@/lib/types';
 import { uid } from '@/lib/utils';
 import { useAppStore } from '@/store/AppStore';
 
-function TargetSetRow({ index, set, onChange }: { index: number; set: RoutineSet; onChange: (p: Partial<RoutineSet>) => void }) {
-  const { unit, show, toKg } = useAppStore();
-  const [w, setW] = useState(set.weight > 0 ? String(show(set.weight)) : '');
-  const [r, setR] = useState(set.reps > 0 ? String(set.reps) : '');
+type TargetSetRowProps = {
+  index: number;
+  number: number;
+  range: boolean;
+  set: RoutineSet;
+  prev?: RoutineSet;
+  onChange: (p: Partial<RoutineSet>) => void;
+  onDelete: () => void;
+};
+
+function TargetSetRow({ index, number, range, set, prev, onChange, onDelete }: TargetSetRowProps) {
+  const { unit } = useAppStore();
   return (
-    <View style={s.setRow}>
-      <Text style={s.setNum}>{index + 1}</Text>
-      <TextInput
-        style={s.cell} value={w} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={C.dim}
-        accessibilityLabel={`Set ${index + 1} target weight in ${unit}`}
-        onChangeText={(t) => {
-          setW(t);
-          const n = parseFloat(t.replace(',', '.'));
-          onChange({ weight: isNaN(n) || n < 0 ? 0 : toKg(n) });
-        }}
-      />
-      <TextInput
-        style={s.cell} value={r} keyboardType="number-pad" placeholder="0" placeholderTextColor={C.dim}
-        accessibilityLabel={`Set ${index + 1} target reps`}
-        onChangeText={(t) => {
-          setR(t);
-          const n = parseInt(t, 10);
-          onChange({ reps: isNaN(n) || n < 0 ? 0 : n });
-        }}
-      />
-    </View>
+    <SwipeToDelete onDelete={onDelete} label={`Delete set ${index + 1}`}>
+      <View style={s.setRow}>
+        <SetTypeButton type={set.type} number={number} onChange={(type) => onChange({ type })} />
+        <ValueInput
+          set={set} prev={prev} field="weight" style={s.cell} onChange={onChange}
+          label={`Set ${index + 1} target weight in ${unit}`}
+        />
+        {range ? (
+          <RangeInputs index={index} set={set} prev={prev} cellStyle={s.cell} onChange={onChange} />
+        ) : (
+          <ValueInput
+            set={set} prev={prev} field="reps" style={s.cell} onChange={onChange}
+            label={`Set ${index + 1} target reps`}
+          />
+        )}
+      </View>
+    </SwipeToDelete>
   );
 }
 
@@ -50,6 +60,7 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
   const [folderId, setFolderId] = useState<string | null>(existing?.folderId ?? presetFolder);
   const [exercises, setExercises] = useState<RoutineExercise[]>(existing?.exercises ?? []);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [reordering, setReordering] = useState(false);
 
   if (routineId !== 'new' && !existing) {
     return (
@@ -68,23 +79,17 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
     setExercises((p) => [...p, { id: uid(), name: exName, sets: [{ id: uid(), weight: first?.weight ?? 0, reps: first?.reps ?? 0 }] }]);
   };
 
-  const move = (i: number, dir: -1 | 1) =>
-    setExercises((p) => {
-      const j = i + dir;
-      if (j < 0 || j >= p.length) return p;
-      const next = [...p];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
-
   const save = () => {
     if (!name.trim()) return notify('Name your routine', 'Give the routine a name, like "Push Day".');
     if (!exercises.length) return notify('Add an exercise', 'A routine needs at least one exercise.');
+    const backwards = exercises.find((e) => e.repRange && e.sets.some((x) => x.repsMin && x.repsMax && x.repsMin > x.repsMax));
+    if (backwards) return notify('Check the rep range', `In ${backwards.name}, the first number should be the smaller one.`);
     saveRoutine({
       id: existing?.id ?? uid(),
       name: name.trim(),
       folderId,
-      exercises,
+      // drop the "just typed" markers so these values show grey next time
+      exercises: exercises.map((e) => ({ ...e, sets: e.sets.map(({ typed, ...rest }) => rest) })),
       createdAt: existing?.createdAt ?? Date.now(),
     });
     router.back();
@@ -118,53 +123,56 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
 
           <Text style={[st.label, { marginTop: 20 }]}>Exercises</Text>
           {exercises.length === 0 && <Text style={st.dim}>No exercises yet.</Text>}
-          {exercises.map((e, i) => (
-            <View key={e.id} style={s.card}>
-              <View style={s.exHead}>
-                <Text style={s.exName}>{e.name}</Text>
-                <TouchableOpacity onPress={() => move(i, -1)} disabled={i === 0} style={[s.icon, i === 0 && { opacity: 0.3 }]} accessibilityLabel={`Move ${e.name} up`}>
-                  <Ionicons name="chevron-up" size={20} color={C.dim} />
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => move(i, 1)} disabled={i === exercises.length - 1} style={[s.icon, i === exercises.length - 1 && { opacity: 0.3 }]} accessibilityLabel={`Move ${e.name} down`}>
-                  <Ionicons name="chevron-down" size={20} color={C.dim} />
-                </TouchableOpacity>
+          {exercises.map((e) => {
+            const numbers = setNumbers(e.sets);
+            const range = !!e.repRange;
+            return (
+              <View key={e.id} style={s.card}>
+                <View style={s.exHead}>
+                  <Text style={s.exName}>{e.name}</Text>
+                  <ExerciseMenu
+                    name={e.name}
+                    canReorder={exercises.length > 1}
+                    onReorder={() => setReordering(true)}
+                    onRemove={() =>
+                      confirmAction('Remove exercise?', `Remove ${e.name} from this routine?`, 'Remove', () => setExercises((p) => p.filter((x) => x.id !== e.id)), true)}
+                  />
+                </View>
+                <View style={s.colHead}>
+                  <Text style={[s.colTxt, { width: 30 }]}>Sets</Text>
+                  <UnitColumnLabel style={s.colCell} />
+                  <RepsColumnLabel
+                    range={range}
+                    onChange={(v) => patchEx(e.id, (x) => ({ ...x, repRange: v }))}
+                    style={[s.colCell, range && { flex: 1.4 }]}
+                  />
+                </View>
+                {e.sets.map((set, k) => (
+                  <TargetSetRow
+                    key={`${set.id}-${unit}`} index={k} number={numbers[k]} range={range} set={set}
+                    prev={lastPerformance(e.name)?.[k]}
+                    onChange={(p) => patchEx(e.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === set.id ? { ...y, ...p } : y)) }))}
+                    onDelete={() => patchEx(e.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== set.id) }))}
+                  />
+                ))}
                 <TouchableOpacity
-                  onPress={() => confirmAction('Remove exercise?', `Remove ${e.name} from this routine?`, 'Remove', () => setExercises((p) => p.filter((x) => x.id !== e.id)), true)}
-                  style={s.icon} accessibilityLabel={`Remove ${e.name}`}
-                >
-                  <Ionicons name="trash-outline" size={20} color={C.dim} />
-                </TouchableOpacity>
-              </View>
-              <View style={s.colHead}>
-                <Text style={[s.colTxt, { width: 28 }]}>Sets</Text>
-                <UnitColumnLabel style={s.colCell} />
-                <Text style={[s.colTxt, s.colCell, { textAlign: 'center' }]}>Reps</Text>
-              </View>
-              {e.sets.map((set, k) => (
-                <TargetSetRow
-                  key={`${set.id}-${unit}`} index={k} set={set}
-                  onChange={(p) => patchEx(e.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === set.id ? { ...y, ...p } : y)) }))}
-                />
-              ))}
-              <View style={{ flexDirection: 'row', marginTop: 8 }}>
-                <TouchableOpacity
-                  style={[s.smallBtn, { flex: 1, marginRight: 8 }]}
+                  style={[s.smallBtn, { marginTop: 8 }]}
                   onPress={() => patchEx(e.id, (x) => {
                     const last = x.sets[x.sets.length - 1];
-                    return { ...x, sets: [...x.sets, { id: uid(), weight: last?.weight ?? 0, reps: last?.reps ?? 0 }] };
+                    return {
+                      ...x,
+                      sets: [...x.sets, {
+                        id: uid(), weight: last?.weight ?? 0, reps: last?.reps ?? 0,
+                        repsMin: last?.repsMin, repsMax: last?.repsMax,
+                      }],
+                    };
                   })}
                 >
                   <Text style={s.smallTxt}>+ Add set</Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  style={[s.smallBtn, e.sets.length === 0 && { opacity: 0.4 }]} disabled={e.sets.length === 0}
-                  onPress={() => patchEx(e.id, (x) => ({ ...x, sets: x.sets.slice(0, -1) }))}
-                >
-                  <Text style={s.smallTxt}>Remove last</Text>
-                </TouchableOpacity>
               </View>
-            </View>
-          ))}
+            );
+          })}
 
           <TouchableOpacity style={st.primary} onPress={() => setPickerOpen(true)}>
             <Text style={st.primaryTxt}>+ Add exercise</Text>
@@ -173,6 +181,13 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
       </KeyboardAvoidingView>
 
       <ExercisePicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addExercise} />
+      {reordering && (
+        <ReorderModal
+          items={exercises}
+          onReorder={(from, to) => setExercises((p) => moveItem(p, from, to))}
+          onClose={() => setReordering(false)}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -193,15 +208,13 @@ const s = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: C.border },
   exHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   exName: { color: C.accent, fontSize: 17, fontWeight: '800', flex: 1, marginRight: 8 },
-  icon: { padding: 6 },
   colHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   colTxt: { color: C.dim, fontSize: 12, fontWeight: '600' },
-  colCell: { flex: 1, minWidth: 0, marginHorizontal: 4 },
-  setRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  setNum: { width: 28, color: C.text, fontWeight: '700' },
+  colCell: { flex: 1, minWidth: 0, marginHorizontal: 3 },
+  setRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2, backgroundColor: C.card },
   cell: {
     flex: 1, minWidth: 0, backgroundColor: C.bg, color: C.text, borderRadius: 8, textAlign: 'center',
-    fontSize: 16, fontWeight: '600', paddingVertical: 8, marginHorizontal: 4,
+    fontSize: 16, fontWeight: '600', paddingVertical: 8, paddingHorizontal: 0, marginHorizontal: 3,
   },
   smallBtn: { backgroundColor: C.bg, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },
   smallTxt: { color: C.text, fontWeight: '600', fontSize: 14 },

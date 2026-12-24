@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { confirmAction, notify } from '@/lib/dialog';
+import { isWorkingSet } from '@/lib/sets';
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
 import { e1rm, formatDuration } from '@/lib/utils';
@@ -48,7 +49,8 @@ export function HistoryView() {
             </TouchableOpacity>
           </View>
           {w.exercises.map((e) => {
-            const best = e.sets.reduce((a, b) => (e1rm(b.weight, b.reps) > e1rm(a.weight, a.reps) ? b : a));
+            const working = e.sets.filter(isWorkingSet);
+            const best = (working.length ? working : e.sets).reduce((a, b) => (e1rm(b.weight, b.reps) > e1rm(a.weight, a.reps) ? b : a));
             return (
               <View key={e.id} style={s.exRow}>
                 <Text style={[st.dim, { flex: 1 }]}>{e.sets.length} × {e.name}</Text>

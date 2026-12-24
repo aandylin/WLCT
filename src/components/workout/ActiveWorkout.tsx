@@ -4,8 +4,15 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, Vibration, View,
 } from 'react-native';
-import { UnitColumnLabel } from '@/components/UnitSheet';
+import { ExerciseMenu } from '@/components/ExerciseMenu';
+import { RangeInputs, ValueInput } from '@/components/inputs';
+import { PromptModal } from '@/components/PromptModal';
+import { moveItem, ReorderModal } from '@/components/ReorderModal';
+import { SetTypeButton } from '@/components/SetTypeButton';
+import { SwipeToDelete } from '@/components/SwipeToDelete';
+import { RepsColumnLabel, UnitColumnLabel } from '@/components/UnitSheet';
 import { confirmAction, notify } from '@/lib/dialog';
+import { formatRange, parseCount, setNumbers, shownValue } from '@/lib/sets';
 import { st } from '@/lib/styles';
 import { C } from '@/lib/theme';
 import type { LoggedSet } from '@/lib/types';
@@ -19,56 +26,46 @@ const restLabel = (s: number) => (s === 0 ? 'off' : formatDuration(s * 1000));
 
 type SetRowProps = {
   index: number;
+  number: number;
+  range: boolean;
   set: LoggedSet;
   prev?: LoggedSet;
   onChange: (patch: Partial<LoggedSet>) => void;
   onToggle: () => void;
+  onDelete: () => void;
 };
 
-function SetRow({ index, set, prev, onChange, onToggle }: SetRowProps) {
-  const { unit, show, toKg } = useAppStore();
-  const [wText, setWText] = useState(set.weight > 0 ? String(show(set.weight)) : '');
-  const [rText, setRText] = useState(set.reps > 0 ? String(set.reps) : '');
+function SetRow({ index, number, range, set, prev, onChange, onToggle, onDelete }: SetRowProps) {
+  const { unit, show } = useAppStore();
 
   return (
-    <View style={[s.setRow, set.done && s.setDone]}>
-      <Text style={s.setNum}>{index + 1}</Text>
-      <Text style={s.prev}>{prev ? `${show(prev.weight)}×${prev.reps}` : '–'}</Text>
-      <TextInput
-        style={s.cell}
-        value={wText}
-        onChangeText={(t) => {
-          setWText(t);
-          const n = parseFloat(t.replace(',', '.'));
-          onChange({ weight: isNaN(n) || n < 0 ? 0 : toKg(n) });
-        }}
-        keyboardType="decimal-pad"
-        placeholder={prev ? String(show(prev.weight)) : '0'}
-        placeholderTextColor={C.dim}
-        accessibilityLabel={`Set ${index + 1} weight in ${unit}`}
-      />
-      <TextInput
-        style={s.cell}
-        value={rText}
-        onChangeText={(t) => {
-          setRText(t);
-          const n = parseInt(t, 10);
-          onChange({ reps: isNaN(n) || n < 0 ? 0 : n });
-        }}
-        keyboardType="number-pad"
-        placeholder={prev ? String(prev.reps) : '0'}
-        placeholderTextColor={C.dim}
-        accessibilityLabel={`Set ${index + 1} reps`}
-      />
-      <TouchableOpacity
-        style={[s.check, set.done && { backgroundColor: C.good, borderColor: C.good }]}
-        onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityLabel={set.done ? `Unmark set ${index + 1}` : `Complete set ${index + 1}`}
-      >
-        <Ionicons name="checkmark" size={20} color={set.done ? '#0f1115' : C.dim} />
-      </TouchableOpacity>
-    </View>
+    <SwipeToDelete onDelete={onDelete} label={`Delete set ${index + 1}`}>
+      <View style={[s.setRow, set.done && s.setDone]}>
+        <SetTypeButton type={set.type} number={number} onChange={(type) => onChange({ type })} />
+        <Text style={s.prev} numberOfLines={1}>{prev ? `${show(prev.weight)}×${prev.reps}` : '–'}</Text>
+        <ValueInput
+          set={set} prev={prev} field="weight" done={set.done} style={s.cell} onChange={onChange}
+          label={`Set ${index + 1} weight in ${unit}`}
+        />
+        {/* Rep range: show the target until the set is checked, then the reps actually done. */}
+        {range && !set.done ? (
+          <RangeInputs index={index} set={set} prev={prev} cellStyle={s.cell} onChange={onChange} />
+        ) : (
+          <ValueInput
+            set={set} prev={prev} field="reps" done={set.done} style={[s.cell, range && { flex: 1.4 }]}
+            onChange={onChange} label={`Set ${index + 1} reps`}
+          />
+        )}
+        <TouchableOpacity
+          style={[s.check, set.done && { backgroundColor: C.good, borderColor: C.good }]}
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={set.done ? `Unmark set ${index + 1}` : `Complete set ${index + 1}`}
+        >
+          <Ionicons name="checkmark" size={18} color={set.done ? '#0f1115' : C.dim} />
+        </TouchableOpacity>
+      </View>
+    </SwipeToDelete>
   );
 }
 
@@ -80,6 +77,9 @@ export function ActiveWorkout() {
   const [now, setNow] = useState(Date.now());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [restEnd, setRestEnd] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
+  // Rep-range sets ask how many reps were actually done when they're checked off.
+  const [asking, setAsking] = useState<{ exId: string; set: LoggedSet } | null>(null);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 500);
@@ -119,26 +119,42 @@ export function ActiveWorkout() {
       }),
     }));
 
-  const removeLastSet = (exId: string) =>
+  const removeSet = (exId: string, setId: string) =>
     updateActive((x) => ({
       ...x,
-      exercises: x.exercises.map((e) => (e.id === exId ? { ...e, sets: e.sets.slice(0, -1) } : e)),
+      exercises: x.exercises.map((e) => (e.id === exId ? { ...e, sets: e.sets.filter((y) => y.id !== setId) } : e)),
+    }));
+
+  const setRepRange = (exId: string, repRange: boolean) =>
+    updateActive((x) => ({
+      ...x,
+      exercises: x.exercises.map((e) => (e.id === exId ? { ...e, repRange } : e)),
     }));
 
   const patchSet = (exId: string, setId: string, patch: Partial<LoggedSet>) =>
     updateActive((x) => ({
       ...x,
       exercises: x.exercises.map((e) =>
-        e.id === exId ? { ...e, sets: e.sets.map((st2) => (st2.id === setId ? { ...st2, ...patch } : st2)) } : e),
+        e.id === exId ? { ...e, sets: e.sets.map((st2) => {
+          if (st2.id !== setId) return st2;
+          const next = { ...st2, ...patch };
+          return next.done && next.reps < 1 ? { ...next, done: false } : next;
+        }) } : e),
     }));
 
-  const toggle = (exId: string, set: LoggedSet) => {
-    if (!set.done && set.reps < 1) {
-      notify('Enter reps', 'Add the number of reps before checking off a set.');
-      return;
-    }
-    patchSet(exId, set.id, { done: !set.done });
-    if (!set.done && restSeconds > 0) setRestEnd(Date.now() + restSeconds * 1000);
+  const complete = (exId: string, setId: string, patch: Partial<LoggedSet>) => {
+    patchSet(exId, setId, { ...patch, done: true });
+    if (restSeconds > 0) setRestEnd(Date.now() + restSeconds * 1000);
+  };
+
+  // Checking a set logs exactly what the boxes show, grey or white.
+  const toggle = (exId: string, set: LoggedSet, range: boolean, prev?: LoggedSet) => {
+    if (set.done) return patchSet(exId, set.id, { done: false });
+    const weight = shownValue(set, 'weight', prev);
+    if (range) return setAsking({ exId, set: { ...set, weight } });
+    const reps = shownValue(set, 'reps', prev);
+    if (reps < 1) return notify('Enter reps', 'Add the number of reps before checking off a set.');
+    complete(exId, set.id, { weight, reps });
   };
 
   const finish = () => {
@@ -193,43 +209,46 @@ export function ActiveWorkout() {
 
         {w.exercises.map((e) => {
           const prevSets = lastPerformance(e.name);
+          const numbers = setNumbers(e.sets);
+          const range = !!e.repRange;
           return (
             <View key={e.id} style={s.card}>
               <View style={s.exHead}>
                 <Text style={s.exName}>{e.name}</Text>
-                <TouchableOpacity onPress={() => removeExercise(e.id, e.name)} accessibilityLabel={`Remove ${e.name}`}>
-                  <Ionicons name="trash-outline" size={20} color={C.dim} />
-                </TouchableOpacity>
+                <ExerciseMenu
+                  name={e.name}
+                  canReorder={w.exercises.length > 1}
+                  onReorder={() => setReordering(true)}
+                  onRemove={() => removeExercise(e.id, e.name)}
+                />
               </View>
               <View style={s.colHead}>
-                <Text style={[s.colTxt, { width: 28 }]}>Set</Text>
-                <Text style={[s.colTxt, { flex: 1 }]}>Previous</Text>
-                <UnitColumnLabel style={{ flex: 1, marginHorizontal: 4 }} />
-                <Text style={[s.colTxt, { flex: 1, marginHorizontal: 4, textAlign: 'center' }]}>Reps</Text>
-                <View style={{ width: 44 }} />
+                <Text style={[s.colTxt, { width: 30 }]}>Set</Text>
+                <Text style={[s.colTxt, { flex: 0.9 }]} numberOfLines={1}>Previous</Text>
+                <UnitColumnLabel style={{ flex: 1, marginHorizontal: 3 }} />
+                <RepsColumnLabel
+                  range={range}
+                  onChange={(v) => setRepRange(e.id, v)}
+                  style={{ flex: range ? 1.4 : 1, marginHorizontal: 3 }}
+                />
+                <View style={{ width: 36 }} />
               </View>
               {e.sets.map((set, i) => (
                 <SetRow
                   key={`${set.id}-${unit}`}
                   index={i}
+                  number={numbers[i]}
+                  range={range}
                   set={set}
                   prev={prevSets?.[i]}
                   onChange={(patch) => patchSet(e.id, set.id, patch)}
-                  onToggle={() => toggle(e.id, set)}
+                  onToggle={() => toggle(e.id, set, range, prevSets?.[i])}
+                  onDelete={() => removeSet(e.id, set.id)}
                 />
               ))}
-              <View style={{ flexDirection: 'row', marginTop: 8 }}>
-                <TouchableOpacity style={[s.smallBtn, { flex: 1, marginRight: 8 }]} onPress={() => addSet(e.id)}>
-                  <Text style={s.smallTxt}>+ Add set</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[s.smallBtn, e.sets.length === 0 && { opacity: 0.4 }]}
-                  disabled={e.sets.length === 0}
-                  onPress={() => removeLastSet(e.id)}
-                >
-                  <Text style={s.smallTxt}>Remove last</Text>
-                </TouchableOpacity>
-              </View>
+              <TouchableOpacity style={[s.smallBtn, { marginTop: 8 }]} onPress={() => addSet(e.id)}>
+                <Text style={s.smallTxt}>+ Add set</Text>
+              </TouchableOpacity>
             </View>
           );
         })}
@@ -260,6 +279,31 @@ export function ActiveWorkout() {
       )}
 
       <ExercisePicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addExercise} />
+
+      {reordering && (
+        <ReorderModal
+          items={w.exercises}
+          onReorder={(from, to) => updateActive((x) => ({ ...x, exercises: moveItem(x.exercises, from, to) }))}
+          onClose={() => setReordering(false)}
+        />
+      )}
+
+      <PromptModal
+        visible={asking !== null}
+        title="Reps completed"
+        initial={asking && asking.set.reps > 0 ? String(asking.set.reps) : ''}
+        placeholder={asking && formatRange(asking.set) ? `Target ${formatRange(asking.set)}` : 'Reps'}
+        keyboardType="number-pad"
+        confirmLabel="Done"
+        onCancel={() => setAsking(null)}
+        onSubmit={(v) => {
+          const reps = parseCount(v);
+          if (asking && reps) {
+            complete(asking.exId, asking.set.id, { weight: asking.set.weight, reps });
+            setAsking(null);
+          }
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -275,17 +319,17 @@ const s = StyleSheet.create({
   exName: { color: C.accent, fontSize: 17, fontWeight: '800', flex: 1, marginRight: 8 },
   colHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   colTxt: { color: C.dim, fontSize: 12, fontWeight: '600' },
-  setRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingVertical: 4, marginBottom: 4 },
-  setDone: { backgroundColor: 'rgba(61,220,151,0.14)' },
-  setNum: { width: 28, color: C.text, fontWeight: '700' },
-  prev: { flex: 1, color: C.dim, fontSize: 14 },
+  // Solid colours so the red Delete button stays hidden behind the row.
+  setRow: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingVertical: 4, backgroundColor: C.card },
+  setDone: { backgroundColor: '#1f3a33' },
+  prev: { flex: 0.9, minWidth: 0, color: C.dim, fontSize: 13 },
   cell: {
     flex: 1, minWidth: 0, backgroundColor: C.bg, color: C.text, borderRadius: 8, textAlign: 'center',
-    fontSize: 16, fontWeight: '600', paddingVertical: 8, marginHorizontal: 4,
+    fontSize: 15, fontWeight: '600', paddingVertical: 8, paddingHorizontal: 0, marginHorizontal: 3,
   },
   check: {
-    width: 36, height: 36, borderRadius: 8, borderWidth: 1, borderColor: C.border,
-    alignItems: 'center', justifyContent: 'center', marginLeft: 8,
+    width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: C.border,
+    alignItems: 'center', justifyContent: 'center', marginLeft: 4,
   },
   smallBtn: { backgroundColor: C.bg, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },
   smallTxt: { color: C.text, fontWeight: '600', fontSize: 14 },

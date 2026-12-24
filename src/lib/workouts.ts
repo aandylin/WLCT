@@ -1,5 +1,6 @@
 import type { LoggedSet, Workout, WorkoutSet } from './types';
 import { uid } from './utils';
+import { isWorkingSet } from './sets';
 
 export const defaultTitle = (ts: number) => {
   const h = new Date(ts).getHours();
@@ -7,16 +8,18 @@ export const defaultTitle = (ts: number) => {
   return `${part} Workout`;
 };
 
-export const blankSet = (from?: { weight: number; reps: number }): LoggedSet => ({
+export const blankSet = (from?: { weight: number; reps: number; repsMin?: number; repsMax?: number }): LoggedSet => ({
   id: uid(),
   weight: from?.weight ?? 0,
   reps: from?.reps ?? 0,
+  repsMin: from?.repsMin,
+  repsMax: from?.repsMax,
   done: false,
 });
 
-// Volume counts completed sets only.
+// Volume counts completed working sets only (no warm-ups).
 export const workoutVolume = (w: Workout) =>
-  w.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).reduce((b, s) => b + s.weight * s.reps, 0), 0);
+  w.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done && isWorkingSet(s)).reduce((b, s) => b + s.weight * s.reps, 0), 0);
 
 export const doneSetCount = (w: Workout) =>
   w.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0);
@@ -28,7 +31,7 @@ export function flattenSets(workouts: Workout[]): WorkoutSet[] {
     let n = 0;
     for (const e of w.exercises) {
       for (const s of e.sets) {
-        if (s.done) out.push({ id: s.id, date: w.date, ts: w.startedAt + n++, exercise: e.name, weight: s.weight, reps: s.reps });
+        if (s.done && isWorkingSet(s)) out.push({ id: s.id, date: w.date, ts: w.startedAt + n++, exercise: e.name, weight: s.weight, reps: s.reps });
       }
     }
   }
