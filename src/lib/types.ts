@@ -35,6 +35,7 @@ export type LoggedSet = {
 export type WorkoutExercise = {
   id: string;
   name: string;
+  notes?: string;
   repRange?: boolean;
   sets: LoggedSet[];
 };
@@ -50,7 +51,10 @@ export type Workout = {
 
 // Routines: reusable workout plans, optionally grouped into folders. Weights are kg.
 export type RoutineSet = { id: string; weight: number; reps: number } & SetExtras;
-export type RoutineExercise = { id: string; name: string; repRange?: boolean; sets: RoutineSet[] };
+export type RoutineExercise = { id: string; name: string; notes?: string; repRange?: boolean; sets: RoutineSet[] };
+
+// An exercise you created. `name` already includes the attachment, e.g. "Curl (Rope)".
+export type CustomExercise = { name: string; muscle: string; attachment?: string };
 export type RoutineFolder = { id: string; name: string; createdAt: number };
 export type Routine = {
   id: string;
@@ -63,7 +67,7 @@ export type Routine = {
 // Anything a workout can be started from: a routine, a past workout, a program day.
 export type WorkoutTemplate = {
   title?: string;
-  exercises: { name: string; repRange?: boolean; sets: ({ weight: number; reps: number } & SetExtras)[] }[];
+  exercises: { name: string; notes?: string; repRange?: boolean; sets: ({ weight: number; reps: number } & SetExtras)[] }[];
 };
 
 export type FoodItem = {

@@ -4,7 +4,9 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, Vibration, View,
 } from 'react-native';
+import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { ExerciseMenu } from '@/components/ExerciseMenu';
+import { NoteField } from '@/components/NoteField';
 import { RangeInputs, ValueInput } from '@/components/inputs';
 import { PromptModal } from '@/components/PromptModal';
 import { moveItem, ReorderModal } from '@/components/ReorderModal';
@@ -75,7 +77,9 @@ export function ActiveWorkout() {
     unit, show, lastPerformance, restSeconds, setRestSeconds,
   } = useAppStore();
   const [now, setNow] = useState(Date.now());
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // the exercise picker adds a new exercise, or replaces the one with this id
+  const [picker, setPicker] = useState<{ replaceId?: string } | null>(null);
+  const [infoName, setInfoName] = useState<string | null>(null);
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const [reordering, setReordering] = useState(false);
   // Rep-range sets ask how many reps were actually done when they're checked off.
@@ -108,6 +112,29 @@ export function ActiveWorkout() {
   const removeExercise = (id: string, name: string) =>
     confirmAction('Remove exercise?', `Remove ${name} from this workout?`, 'Remove', () =>
       updateActive((x) => ({ ...x, exercises: x.exercises.filter((e) => e.id !== id) })), true);
+
+  // Keeps the sets (count, types, rep targets); weights and reps come from the new exercise's history.
+  const replaceExercise = (exId: string, name: string) => {
+    const last = lastPerformance(name);
+    updateActive((x) => ({
+      ...x,
+      exercises: x.exercises.map((e) => (e.id !== exId ? e : {
+        ...e,
+        name,
+        notes: undefined,
+        sets: e.sets.map((y, i) => ({
+          id: uid(), type: y.type, repsMin: y.repsMin, repsMax: y.repsMax, done: false,
+          weight: last?.[i]?.weight ?? 0, reps: e.repRange ? 0 : last?.[i]?.reps ?? 0,
+        })),
+      })),
+    }));
+  };
+
+  const askReplace = (exId: string, name: string, hasDone: boolean) => {
+    const open = () => setPicker({ replaceId: exId });
+    if (!hasDone) return open();
+    confirmAction('Replace exercise?', `The checked sets for ${name} will be cleared.`, 'Replace', open, true);
+  };
 
   const addSet = (exId: string) =>
     updateActive((x) => ({
@@ -214,14 +241,23 @@ export function ActiveWorkout() {
           return (
             <View key={e.id} style={s.card}>
               <View style={s.exHead}>
-                <Text style={s.exName}>{e.name}</Text>
+                <TouchableOpacity style={{ flex: 1 }} onPress={() => setInfoName(e.name)} accessibilityLabel={`Show muscles for ${e.name}`}>
+                  <Text style={s.exName}>{e.name}</Text>
+                </TouchableOpacity>
                 <ExerciseMenu
                   name={e.name}
                   canReorder={w.exercises.length > 1}
                   onReorder={() => setReordering(true)}
+                  onReplace={() => askReplace(e.id, e.name, e.sets.some((y) => y.done))}
                   onRemove={() => removeExercise(e.id, e.name)}
                 />
               </View>
+              <NoteField
+                value={e.notes}
+                exercise={e.name}
+                onChange={(notes) =>
+                  updateActive((x) => ({ ...x, exercises: x.exercises.map((y) => (y.id === e.id ? { ...y, notes } : y)) }))}
+              />
               <View style={s.colHead}>
                 <Text style={[s.colTxt, { width: 30 }]}>Set</Text>
                 <Text style={[s.colTxt, { flex: 0.9 }]} numberOfLines={1}>Previous</Text>
@@ -253,7 +289,7 @@ export function ActiveWorkout() {
           );
         })}
 
-        <TouchableOpacity style={st.primary} onPress={() => setPickerOpen(true)}>
+        <TouchableOpacity style={st.primary} onPress={() => setPicker({})}>
           <Text style={st.primaryTxt}>+ Add exercise</Text>
         </TouchableOpacity>
         <TouchableOpacity style={{ alignItems: 'center', marginTop: 20, padding: 8 }} onPress={discard}>
@@ -278,7 +314,13 @@ export function ActiveWorkout() {
         </View>
       )}
 
-      <ExercisePicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addExercise} />
+      <ExercisePicker
+        visible={picker !== null}
+        title={picker?.replaceId ? 'Replace exercise' : 'Add exercise'}
+        onClose={() => setPicker(null)}
+        onPick={(name) => (picker?.replaceId ? replaceExercise(picker.replaceId, name) : addExercise(name))}
+      />
+      {infoName && <ExerciseInfoSheet name={infoName} onClose={() => setInfoName(null)} />}
 
       {reordering && (
         <ReorderModal
@@ -315,8 +357,8 @@ const s = StyleSheet.create({
   finishTxt: { color: '#0f1115', fontWeight: '800', fontSize: 15 },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4, marginBottom: 16 },
   card: { backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: C.border },
-  exHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  exName: { color: C.accent, fontSize: 17, fontWeight: '800', flex: 1, marginRight: 8 },
+  exHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 },
+  exName: { color: C.accent, fontSize: 17, fontWeight: '800', marginRight: 8 },
   colHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   colTxt: { color: C.dim, fontSize: 12, fontWeight: '600' },
   // Solid colours so the red Delete button stays hidden behind the row.

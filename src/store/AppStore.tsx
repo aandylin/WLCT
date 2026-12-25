@@ -1,13 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type {
-  LoggedSet, Meal, Routine, RoutineFolder, Unit, Workout, WorkoutSet, WorkoutTemplate,
+  CustomExercise, LoggedSet, Meal, Routine, RoutineFolder, Unit, Workout, WorkoutSet, WorkoutTemplate,
 } from '@/lib/types';
 import { LB, r1, today, uid } from '@/lib/utils';
-import { defaultTitle, flattenSets, legacySetsToWorkouts } from '@/lib/workouts';
+import { upgradeName } from '@/lib/exercises';
+import { defaultTitle, flattenSets, legacySetsToWorkouts, upgradeExerciseNames } from '@/lib/workouts';
 
 const KEY = 'wlct:v2';
 const LEGACY_KEY = 'lift-tracker:v1'; // read once for migration, never modified
+const NAMES_VERSION = 2; // 2 = library names include the attachment
 
 type Persisted = {
   workouts: Workout[];
@@ -17,6 +19,8 @@ type Persisted = {
   restSeconds: number;
   routines?: Routine[];
   folders?: RoutineFolder[];
+  customExercises?: CustomExercise[];
+  namesVersion?: number;
 };
 
 type NewMeal = Omit<Meal, 'id' | 'date' | 'ts'>;
@@ -50,6 +54,9 @@ type Store = {
   deleteRoutine: (id: string) => void;
   saveWorkoutAsRoutine: (w: Workout) => void;
 
+  customExercises: CustomExercise[];
+  saveCustomExercise: (e: CustomExercise) => void; // add or replace by name
+
   meals: Meal[];
   addMeal: (m: NewMeal) => void;
   delMeal: (id: string) => void;
@@ -63,6 +70,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [folders, setFolders] = useState<RoutineFolder[]>([]);
+  const [customExercises, setCustomExercises] = useState<CustomExercise[]>([]);
   const [unit, setUnit] = useState<Unit>('lb');
   const [restSeconds, setRestSeconds] = useState(90);
   const [loaded, setLoaded] = useState(false);
@@ -73,18 +81,23 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         const raw = await AsyncStorage.getItem(KEY);
         if (raw) {
           const d = JSON.parse(raw) as Partial<Persisted>;
-          setWorkouts(d.workouts || []);
-          setActive(d.active || null);
+          const rename = (d.namesVersion ?? 1) < NAMES_VERSION;
+          const upgrade = <T extends { exercises: { name: string }[] }>(x: T) => (rename ? upgradeExerciseNames(x) : x);
+          setWorkouts((d.workouts || []).map(upgrade));
+          setActive(d.active ? upgrade(d.active) : null);
+          setRoutines((d.routines || []).map(upgrade));
+          setCustomExercises(
+            (d.customExercises || []).map((c) => (rename ? { ...c, name: upgradeName(c.name) } : c)),
+          );
           setUnit(d.unit || 'lb');
           setMeals(d.meals || []);
-          setRoutines(d.routines || []);
           setFolders(d.folders || []);
           setRestSeconds(typeof d.restSeconds === 'number' ? d.restSeconds : 90);
         } else {
           const old = await AsyncStorage.getItem(LEGACY_KEY);
           if (old) {
             const d = JSON.parse(old);
-            setWorkouts(legacySetsToWorkouts(d.sets || []));
+            setWorkouts(legacySetsToWorkouts(d.sets || []).map(upgradeExerciseNames));
             setUnit(d.unit || 'lb');
             setMeals(d.meals || []);
           }
@@ -99,9 +112,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loaded) return;
-    const data: Persisted = { workouts, active, unit, meals, restSeconds, routines, folders };
+    const data: Persisted = {
+      workouts, active, unit, meals, restSeconds, routines, folders, customExercises,
+      namesVersion: NAMES_VERSION,
+    };
     AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
-  }, [workouts, active, unit, meals, restSeconds, routines, folders, loaded]);
+  }, [workouts, active, unit, meals, restSeconds, routines, folders, customExercises, loaded]);
 
   const show = useCallback((kg: number) => r1(unit === 'kg' ? kg : kg * LB), [unit]);
   const toKg = useCallback((v: number) => (unit === 'kg' ? v : v / LB), [unit]);
@@ -135,6 +151,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       exercises: (template?.exercises || []).map((e) => ({
         id: uid(),
         name: e.name,
+        notes: e.notes,
         repRange: e.repRange,
         sets: e.sets.map((s) => ({
           id: uid(), weight: s.weight, reps: e.repRange ? 0 : s.reps, done: false,
@@ -186,7 +203,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         {
           id: uid(), name: w.title, folderId: null, createdAt: Date.now(),
           exercises: w.exercises.map((e) => ({
-            id: uid(), name: e.name, repRange: e.repRange,
+            id: uid(), name: e.name, notes: e.notes, repRange: e.repRange,
             sets: e.sets.map((s) => ({
               id: uid(), weight: s.weight, reps: s.reps,
               type: s.type, repsMin: s.repsMin, repsMax: s.repsMax,
@@ -194,6 +211,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           })),
         },
       ]),
+    customExercises,
+    saveCustomExercise: (entry) =>
+      setCustomExercises((p) => [...p.filter((c) => c.name.toLowerCase() !== entry.name.toLowerCase()), entry]),
     meals,
     addMeal: (m) => setMeals((p) => [...p, { id: uid(), date: today(), ts: Date.now(), ...m }]),
     delMeal: (id) => setMeals((p) => p.filter((m) => m.id !== id)),

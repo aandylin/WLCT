@@ -4,10 +4,16 @@ import { Keyboard, Platform, StyleSheet, Text, TouchableOpacity } from 'react-na
 import { C } from '@/lib/theme';
 import { BottomSheet } from './BottomSheet';
 
-type Props = { name: string; canReorder: boolean; onReorder: () => void; onRemove: () => void };
+type Props = {
+  name: string;
+  canReorder: boolean;
+  onReorder: () => void;
+  onReplace: () => void;
+  onRemove: () => void;
+};
 
 // The three dots at the top right of an exercise card.
-export function ExerciseMenu({ name, canReorder, onReorder, onRemove }: Props) {
+export function ExerciseMenu({ name, canReorder, onReorder, onReplace, onRemove }: Props) {
   const [open, setOpen] = useState(false);
 
   // iOS can't show a second pop-up until the first has finished closing.
@@ -41,6 +47,10 @@ export function ExerciseMenu({ name, canReorder, onReorder, onRemove }: Props) {
           >
             <Ionicons name="swap-vertical" size={22} color={C.text} />
             <Text style={s.rowTxt}>Reorder exercises</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.row} onPress={() => pick(onReplace)} accessibilityRole="button">
+            <Ionicons name="repeat" size={22} color={C.text} />
+            <Text style={s.rowTxt}>Replace exercise</Text>
           </TouchableOpacity>
           <TouchableOpacity style={s.row} onPress={() => pick(onRemove)} accessibilityRole="button">
             <Ionicons name="close-circle-outline" size={22} color="#ff5c5c" />

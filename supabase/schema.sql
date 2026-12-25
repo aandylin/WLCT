@@ -559,3 +559,10 @@ alter table public.workout_exercises add column rep_range boolean not null defau
 alter table public.routine_exercises add column rep_range boolean not null default false;
 
 -- set_type replaces the older sets.is_warmup column, which the app will not write to.
+
+-- Notes and attachments (same as supabase/migrations/005_notes_and_custom_exercises.sql)
+-- Phase 3: exercise notes and custom-exercise attachments. Run once, after 004_set_types.sql.
+-- Only adds columns, so existing grants and row-level security still apply.
+-- (workout_exercises already has notes, and exercises already has muscle_group.)
+alter table public.routine_exercises add column notes text check (char_length(notes) <= 500);
+alter table public.exercises add column attachment text;
