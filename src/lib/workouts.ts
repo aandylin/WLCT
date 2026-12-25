@@ -1,5 +1,6 @@
 import type { LoggedSet, Workout, WorkoutSet } from './types';
 import { uid } from './utils';
+import { upgradeName } from './exercises';
 import { isWorkingSet } from './sets';
 
 export const defaultTitle = (ts: number) => {
@@ -61,3 +62,9 @@ export function legacySetsToWorkouts(sets: WorkoutSet[]): Workout[] {
       };
     });
 }
+
+// Works for workouts and routines: renames their exercises to the current library names.
+export const upgradeExerciseNames = <T extends { exercises: { name: string }[] }>(item: T): T => ({
+  ...item,
+  exercises: item.exercises.map((e) => ({ ...e, name: upgradeName(e.name) })),
+});

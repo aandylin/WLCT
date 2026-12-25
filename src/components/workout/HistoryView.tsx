@@ -52,9 +52,12 @@ export function HistoryView() {
             const working = e.sets.filter(isWorkingSet);
             const best = (working.length ? working : e.sets).reduce((a, b) => (e1rm(b.weight, b.reps) > e1rm(a.weight, a.reps) ? b : a));
             return (
-              <View key={e.id} style={s.exRow}>
-                <Text style={[st.dim, { flex: 1 }]}>{e.sets.length} × {e.name}</Text>
-                <Text style={st.dim}>{show(best.weight)} {unit} × {best.reps}</Text>
+              <View key={e.id}>
+                <View style={s.exRow}>
+                  <Text style={[st.dim, { flex: 1 }]}>{e.sets.length} × {e.name}</Text>
+                  <Text style={st.dim}>{show(best.weight)} {unit} × {best.reps}</Text>
+                </View>
+                {!!e.notes && <Text style={[st.dim, { fontStyle: 'italic' }]}>{e.notes}</Text>}
               </View>
             );
           })}

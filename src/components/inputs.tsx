@@ -1,29 +1,8 @@
 import React, { useState } from 'react';
-import { StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View } from 'react-native';
+import { StyleProp, StyleSheet, Text, TextInput, TextStyle, View } from 'react-native';
 import { clearValue, enterValue, isEntered, shownValue, SetField, SetPatch, SetValues } from '@/lib/sets';
 import { C } from '@/lib/theme';
 import { useAppStore } from '@/store/AppStore';
-
-type NumberInputProps = Omit<TextInputProps, 'value' | 'onChangeText'> & {
-  initial: string;
-  onText: (t: string) => void;
-};
-
-// Keeps its own text so partial input like "12." isn't rewritten while typing.
-function NumberInput({ initial, onText, ...props }: NumberInputProps) {
-  const [text, setText] = useState(initial);
-  return (
-    <TextInput
-      placeholderTextColor={C.dim}
-      {...props}
-      value={text}
-      onChangeText={(t) => {
-        setText(t);
-        onText(t);
-      }}
-    />
-  );
-}
 
 type ValueProps = {
   set: SetValues;
@@ -35,23 +14,30 @@ type ValueProps = {
   onChange: (patch: SetPatch) => void;
 };
 
-// Grey = carried over from before (or 0 if never done). White = typed now, or checked off.
+// Grey = the value you started with. White = typed by you, or checked off.
+// Selecting a grey box blanks it; leaving without typing brings the grey number back.
 export function ValueInput({ set, field, prev, done, style, label, onChange }: ValueProps) {
   const { show, toKg } = useAppStore();
+  const [draft, setDraft] = useState<string | null>(null); // text while editing
   const weight = field === 'weight';
   const value = shownValue(set, field, prev);
   const display = String(weight ? show(value) : value);
+  const white = done || isEntered(set, field) || (draft !== null && draft !== '');
 
   return (
-    <NumberInput
-      key={done ? 'done' : 'open'} // remount when checked so the value turns white
-      style={style}
-      initial={done || isEntered(set, field) ? display : ''}
-      placeholder={display}
+    <TextInput
+      style={[style, { color: white ? C.text : C.dim }]}
+      value={draft ?? display}
+      selectTextOnFocus // so typing replaces the grey number
       keyboardType={weight ? 'decimal-pad' : 'number-pad'}
       accessibilityLabel={label}
-      onText={(t) => {
-        if (t.trim() === '') return onChange(clearValue(set, field)); // back to the grey value
+      onFocus={() => {
+        if (!white) setDraft('');
+      }}
+      onBlur={() => setDraft(null)}
+      onChangeText={(t) => {
+        setDraft(t);
+        if (t.trim() === '') return onChange(clearValue(set, field));
         const n = weight ? parseFloat(t.replace(',', '.')) : parseInt(t, 10);
         if (isNaN(n) || n < 0) return;
         onChange(enterValue(set, field, weight ? toKg(n) : n));

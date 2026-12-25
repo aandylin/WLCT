@@ -5,7 +5,9 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
 import { ExerciseMenu } from '@/components/ExerciseMenu';
+import { NoteField } from '@/components/NoteField';
 import { RangeInputs, ValueInput } from '@/components/inputs';
 import { moveItem, ReorderModal } from '@/components/ReorderModal';
 import { SetTypeButton } from '@/components/SetTypeButton';
@@ -59,7 +61,8 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
   const [name, setName] = useState(existing?.name ?? '');
   const [folderId, setFolderId] = useState<string | null>(existing?.folderId ?? presetFolder);
   const [exercises, setExercises] = useState<RoutineExercise[]>(existing?.exercises ?? []);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [picker, setPicker] = useState<{ replaceId?: string } | null>(null);
+  const [infoName, setInfoName] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
 
   if (routineId !== 'new' && !existing) {
@@ -77,6 +80,19 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
   const addExercise = (exName: string) => {
     const first = lastPerformance(exName)?.[0];
     setExercises((p) => [...p, { id: uid(), name: exName, sets: [{ id: uid(), weight: first?.weight ?? 0, reps: first?.reps ?? 0 }] }]);
+  };
+
+  const replaceExercise = (exId: string, exName: string) => {
+    const last = lastPerformance(exName);
+    patchEx(exId, (e) => ({
+      ...e,
+      name: exName,
+      notes: undefined,
+      sets: e.sets.map((y, i) => ({
+        id: uid(), type: y.type, repsMin: y.repsMin, repsMax: y.repsMax,
+        weight: last?.[i]?.weight ?? 0, reps: last?.[i]?.reps ?? 0,
+      })),
+    }));
   };
 
   const save = () => {
@@ -129,15 +145,19 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
             return (
               <View key={e.id} style={s.card}>
                 <View style={s.exHead}>
-                  <Text style={s.exName}>{e.name}</Text>
+                  <TouchableOpacity style={{ flex: 1 }} onPress={() => setInfoName(e.name)} accessibilityLabel={`Show muscles for ${e.name}`}>
+                    <Text style={s.exName}>{e.name}</Text>
+                  </TouchableOpacity>
                   <ExerciseMenu
                     name={e.name}
                     canReorder={exercises.length > 1}
                     onReorder={() => setReordering(true)}
+                    onReplace={() => setPicker({ replaceId: e.id })}
                     onRemove={() =>
                       confirmAction('Remove exercise?', `Remove ${e.name} from this routine?`, 'Remove', () => setExercises((p) => p.filter((x) => x.id !== e.id)), true)}
                   />
                 </View>
+                <NoteField value={e.notes} exercise={e.name} onChange={(notes) => patchEx(e.id, (x) => ({ ...x, notes }))} />
                 <View style={s.colHead}>
                   <Text style={[s.colTxt, { width: 30 }]}>Sets</Text>
                   <UnitColumnLabel style={s.colCell} />
@@ -174,13 +194,19 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
             );
           })}
 
-          <TouchableOpacity style={st.primary} onPress={() => setPickerOpen(true)}>
+          <TouchableOpacity style={st.primary} onPress={() => setPicker({})}>
             <Text style={st.primaryTxt}>+ Add exercise</Text>
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <ExercisePicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addExercise} />
+      <ExercisePicker
+        visible={picker !== null}
+        title={picker?.replaceId ? 'Replace exercise' : 'Add exercise'}
+        onClose={() => setPicker(null)}
+        onPick={(n) => (picker?.replaceId ? replaceExercise(picker.replaceId, n) : addExercise(n))}
+      />
+      {infoName && <ExerciseInfoSheet name={infoName} onClose={() => setInfoName(null)} />}
       {reordering && (
         <ReorderModal
           items={exercises}
@@ -206,8 +232,8 @@ const s = StyleSheet.create({
   title: { color: C.text, fontSize: 18, fontWeight: '800' },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   card: { backgroundColor: C.card, borderRadius: 12, padding: 12, marginBottom: 14, borderWidth: 1, borderColor: C.border },
-  exHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  exName: { color: C.accent, fontSize: 17, fontWeight: '800', flex: 1, marginRight: 8 },
+  exHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
+  exName: { color: C.accent, fontSize: 17, fontWeight: '800', marginRight: 8 },
   colHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
   colTxt: { color: C.dim, fontSize: 12, fontWeight: '600' },
   colCell: { flex: 1, minWidth: 0, marginHorizontal: 3 },

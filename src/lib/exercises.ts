@@ -1,16 +1,115 @@
-// Starter library for the exercise picker. Names you have logged before are listed first.
-// Phase 5 can swap this for the global rows in the Supabase `exercises` table.
-export const EXERCISE_LIBRARY: string[] = [
-  'Bench Press (Barbell)', 'Incline Bench Press (Barbell)', 'Bench Press (Dumbbell)', 'Incline Bench Press (Dumbbell)', 'Chest Fly (Machine)',
-  'Push-up', 'Weighted Push-up', 'Weighted Dip', 'Dip', 'Overhead Press (Barbell)', 'Shoulder Press (Dumbbell)', 'Lateral Raise (Cable)', 
-  'Lateral Raise (Dumbbell)', ' Lateral Raise (Machine)', 'Rear Delt Fly (Cable)', 'Single Arm Rear Delt Fly (Cable)','Face Pull (Cable)', 'Barbell Row (Barbell)', 
-  'Dumbbell Row (Dumbbell)', 'Seated Cable Row (Cable)', 'Weighted Pull-up', 'Pull-up', 'Weighted Chin-up', 'Chin-up', 'Lat Pulldown (Cable)', 'Lat Pulldown (Machine)',
-  'Deadlift (Barbell)', 'Romanian Deadlift', 'Barbell Row (Smith Machine)', 'T-bar Row (Machine)', 'Good Morning (Barbell)', 'Shrug (Barbell)', 'Shrug (Dumbbell)', 'Shrug (Cable)',
-  'Squat (Barbell)', 'Squat (Smith Machine)', 'Goblet Squat (Dumbbell)', 'Leg Press (Machine)', 'Lunge', 'Bulgarian Split Squat (Dumbbell)', 'Bulgarian Split Squat (Barbell)', 'Step-up',
-  'Leg Extension (Machine)', 'Lying Leg Curl (Machine)', 'Seated Leg Curl (Machine)', 'Hip Thrust (Smith Machine)', 'Hip Thrust (Barbell)', 'Hip Thrust (Dumbell)','Calf Raise (Machine)', 'Standing Calf Raise (Machine)', 
-  'Barbell Curl (Barbell)', 'Dumbbell Curl (Dumbbell)', 'Hammer Curl (Dumbbell)', 'Preacher Curl (Machine)', 'Concentration Curl (Dumbbell)', 'Preacher Curl (Barbell)', 'Incline Curl (Dumbbell)', 
-  'Cable Curl (Cable)', 'Reverse Curl (Barbell)', 'Reverse Curl (Dumbbell)', 'Preacher Curl (Dumbell)', 'Triceps Pushdown (Cable)', 'Skullcrusher (Barbell)', 'Overhead Triceps Extension (Cable)', 
-  'Plank', 'Hanging Leg Raise','Cable Crunch (Cable)', 'Dead Hang', 'Skullcrusher (Dumbbell)', 'Overhead Triceps Extension (Dumbbell)', 'Triceps Kickback (Dumbbell)', 'Triceps Kickback (Cable)', 'Close Grip Bench Press (Barbell)',
-  'Close Grip Bench Press (Smith Machine)', 'Lat Pullover (Cable)', 'Lat Pullover (Machine)', 'Incline Bench Press (Smith Machine)', 'Bench Press (Smith Machine)', 'Chest Fly (Dumbbell)', 'Chest Fly (Cable)', 'Incline Chest Fly (Machine)',
-  'Incline Chest Fly (Dumbbell)', 
+import type { CustomExercise } from './types';
+
+export const MUSCLE_GROUPS = [
+  'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings',
+  'Glutes', 'Calves', 'Abs', 'Full Body', 'Cardio',
 ];
+
+export const ATTACHMENTS = [
+  'None', 'Barbell', 'Dumbbell', 'EZ Bar', 'Kettlebell', 'Machine', 'Smith Machine', 'Cable', 'Rope',
+  'Straight Bar', 'V-Bar', 'Wide Grip Bar', 'Single Handle', 'Resistance Band', 'Bodyweight',
+];
+
+type Info = { primary: string; secondary: string[] };
+const m = (primary: string, ...secondary: string[]): Info => ({ primary, secondary });
+
+// Starter library: name -> muscles worked.
+const LIBRARY: Record<string, Info> = {
+  'Bench Press (Barbell)': m('Chest', 'Triceps', 'Shoulders'),
+  'Incline Bench Press (Barbell)': m('Chest', 'Shoulders', 'Triceps'),
+  'Bench Press (Dumbbell)': m('Chest', 'Triceps', 'Shoulders'),
+  'Incline Bench Press (Dumbbell)': m('Chest', 'Shoulders', 'Triceps'),
+  'Chest Fly (Dumbbell)': m('Chest'),
+  'Push-up (Bodyweight)': m('Chest', 'Triceps', 'Shoulders'),
+  'Dip (Bodyweight)': m('Chest', 'Triceps'),
+  'Overhead Press (Barbell)': m('Shoulders', 'Triceps'),
+  'Shoulder Press (Dumbbell)': m('Shoulders', 'Triceps'),
+  'Lateral Raise (Dumbbell)': m('Shoulders'),
+  'Rear Delt Fly (Dumbbell)': m('Shoulders', 'Back'),
+  'Face Pull (Rope)': m('Shoulders', 'Back'),
+  'Bent Over Row (Barbell)': m('Back', 'Biceps'),
+  'Bent Over Row (Dumbbell)': m('Back', 'Biceps'),
+  'Seated Row (Cable)': m('Back', 'Biceps'),
+  'Pull-up (Bodyweight)': m('Back', 'Biceps'),
+  'Chin-up (Bodyweight)': m('Back', 'Biceps'),
+  'Lat Pulldown (Cable)': m('Back', 'Biceps'),
+  'Deadlift (Barbell)': m('Back', 'Glutes', 'Hamstrings'),
+  'Romanian Deadlift (Barbell)': m('Hamstrings', 'Glutes', 'Back'),
+  'Squat (Barbell)': m('Quads', 'Glutes'),
+  'Front Squat (Barbell)': m('Quads', 'Glutes', 'Abs'),
+  'Leg Press (Machine)': m('Quads', 'Glutes'),
+  'Lunge (Dumbbell)': m('Quads', 'Glutes', 'Hamstrings'),
+  'Bulgarian Split Squat (Dumbbell)': m('Quads', 'Glutes'),
+  'Leg Extension (Machine)': m('Quads'),
+  'Leg Curl (Machine)': m('Hamstrings'),
+  'Hip Thrust (Barbell)': m('Glutes', 'Hamstrings'),
+  'Calf Raise (Machine)': m('Calves'),
+  'Curl (Barbell)': m('Biceps', 'Forearms'),
+  'Curl (Dumbbell)': m('Biceps', 'Forearms'),
+  'Hammer Curl (Dumbbell)': m('Biceps', 'Forearms'),
+  'Triceps Pushdown (Cable)': m('Triceps'),
+  'Skullcrusher (EZ Bar)': m('Triceps'),
+  'Overhead Triceps Extension (Cable)': m('Triceps'),
+  'Plank (Bodyweight)': m('Abs'),
+  'Hanging Leg Raise (Bodyweight)': m('Abs'),
+  'Crunch (Cable)': m('Abs'),
+};
+
+export const EXERCISE_LIBRARY: string[] = Object.keys(LIBRARY);
+
+// "Triceps Extension" + "Rope" -> "Triceps Extension (Rope)"
+export const exerciseName = (base: string, attachment?: string) =>
+  attachment && attachment !== 'None' ? `${base.trim()} (${attachment})` : base.trim();
+
+// Your own exercises win over the library. null = muscle group not set yet.
+export function muscleInfo(name: string, custom: CustomExercise[]): Info | null {
+  const key = name.trim().toLowerCase();
+  const mine = custom.find((c) => c.name.toLowerCase() === key);
+  if (mine) return m(mine.muscle);
+  const found = EXERCISE_LIBRARY.find((n) => n.toLowerCase() === key);
+  return found ? LIBRARY[found] : null;
+}
+
+// Library names used before attachments were added, for updating saved data once.
+const OLD_NAMES: Record<string, string> = {
+  'bench press': 'Bench Press (Barbell)',
+  'incline bench press': 'Incline Bench Press (Barbell)',
+  'dumbbell bench press': 'Bench Press (Dumbbell)',
+  'incline dumbbell press': 'Incline Bench Press (Dumbbell)',
+  'chest fly': 'Chest Fly (Dumbbell)',
+  'push-up': 'Push-up (Bodyweight)',
+  'dip': 'Dip (Bodyweight)',
+  'overhead press': 'Overhead Press (Barbell)',
+  'dumbbell shoulder press': 'Shoulder Press (Dumbbell)',
+  'lateral raise': 'Lateral Raise (Dumbbell)',
+  'rear delt fly': 'Rear Delt Fly (Dumbbell)',
+  'face pull': 'Face Pull (Rope)',
+  'barbell row': 'Bent Over Row (Barbell)',
+  'dumbbell row': 'Bent Over Row (Dumbbell)',
+  'seated cable row': 'Seated Row (Cable)',
+  'pull-up': 'Pull-up (Bodyweight)',
+  'chin-up': 'Chin-up (Bodyweight)',
+  'lat pulldown': 'Lat Pulldown (Cable)',
+  'deadlift': 'Deadlift (Barbell)',
+  'romanian deadlift': 'Romanian Deadlift (Barbell)',
+  'squat': 'Squat (Barbell)',
+  'front squat': 'Front Squat (Barbell)',
+  'leg press': 'Leg Press (Machine)',
+  'lunge': 'Lunge (Dumbbell)',
+  'bulgarian split squat': 'Bulgarian Split Squat (Dumbbell)',
+  'leg extension': 'Leg Extension (Machine)',
+  'leg curl': 'Leg Curl (Machine)',
+  'hip thrust': 'Hip Thrust (Barbell)',
+  'calf raise': 'Calf Raise (Machine)',
+  'barbell curl': 'Curl (Barbell)',
+  'dumbbell curl': 'Curl (Dumbbell)',
+  'hammer curl': 'Hammer Curl (Dumbbell)',
+  'triceps pushdown': 'Triceps Pushdown (Cable)',
+  'skullcrusher': 'Skullcrusher (EZ Bar)',
+  'overhead triceps extension': 'Overhead Triceps Extension (Cable)',
+  'plank': 'Plank (Bodyweight)',
+  'hanging leg raise': 'Hanging Leg Raise (Bodyweight)',
+  'cable crunch': 'Crunch (Cable)',
+};
+
+export const upgradeName = (name: string) => OLD_NAMES[name.trim().toLowerCase()] ?? name;
