@@ -5,7 +5,7 @@ import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
+import { ExerciseCard, HOLD_MS } from '@/components/ExerciseCard';
 import { ExerciseMenu } from '@/components/ExerciseMenu';
 import { NoteField } from '@/components/NoteField';
 import { RangeInputs, ValueInput } from '@/components/inputs';
@@ -30,23 +30,24 @@ type TargetSetRowProps = {
   prev?: RoutineSet;
   onChange: (p: Partial<RoutineSet>) => void;
   onDelete: () => void;
+  onHold?: () => void;
 };
 
-function TargetSetRow({ index, number, range, set, prev, onChange, onDelete }: TargetSetRowProps) {
+function TargetSetRow({ index, number, range, set, prev, onChange, onDelete, onHold }: TargetSetRowProps) {
   const { unit } = useAppStore();
   return (
     <SwipeToDelete onDelete={onDelete} label={`Delete set ${index + 1}`}>
       <View style={s.setRow}>
         <SetTypeButton type={set.type} number={number} onChange={(type) => onChange({ type })} />
         <ValueInput
-          set={set} prev={prev} field="weight" style={s.cell} onChange={onChange}
+          onHold={onHold} set={set} prev={prev} field="weight" style={s.cell} onChange={onChange}
           label={`Set ${index + 1} target weight in ${unit}`}
         />
         {range ? (
-          <RangeInputs index={index} set={set} prev={prev} cellStyle={s.cell} onChange={onChange} />
+          <RangeInputs onHold={onHold} index={index} set={set} prev={prev} cellStyle={s.cell} onChange={onChange} />
         ) : (
           <ValueInput
-            set={set} prev={prev} field="reps" style={s.cell} onChange={onChange}
+            onHold={onHold} set={set} prev={prev} field="reps" style={s.cell} onChange={onChange}
             label={`Set ${index + 1} target reps`}
           />
         )}
@@ -62,7 +63,6 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
   const [folderId, setFolderId] = useState<string | null>(existing?.folderId ?? presetFolder);
   const [exercises, setExercises] = useState<RoutineExercise[]>(existing?.exercises ?? []);
   const [picker, setPicker] = useState<{ replaceId?: string } | null>(null);
-  const [infoName, setInfoName] = useState<string | null>(null);
   const [reordering, setReordering] = useState(false);
 
   if (routineId !== 'new' && !existing) {
@@ -142,10 +142,11 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
           {exercises.map((e) => {
             const numbers = setNumbers(e.sets);
             const range = !!e.repRange;
+            const hold = exercises.length > 1 ? () => setReordering(true) : undefined;
             return (
-              <View key={e.id} style={s.card}>
+              <ExerciseCard key={e.id} style={s.card} onHold={hold}>
                 <View style={s.exHead}>
-                  <TouchableOpacity style={{ flex: 1 }} onPress={() => setInfoName(e.name)} accessibilityLabel={`Show muscles for ${e.name}`}>
+                  <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push({ pathname: '/exercise', params: { name: e.name } })} onLongPress={hold} delayLongPress={HOLD_MS} accessibilityLabel={`Show muscles for ${e.name}`}>
                     <Text style={s.exName}>{e.name}</Text>
                   </TouchableOpacity>
                   <ExerciseMenu
@@ -171,6 +172,7 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
                   <TargetSetRow
                     key={`${set.id}-${unit}`} index={k} number={numbers[k]} range={range} set={set}
                     prev={lastPerformance(e.name)?.[k]}
+                    onHold={hold}
                     onChange={(p) => patchEx(e.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === set.id ? { ...y, ...p } : y)) }))}
                     onDelete={() => patchEx(e.id, (x) => ({ ...x, sets: x.sets.filter((y) => y.id !== set.id) }))}
                   />
@@ -190,7 +192,7 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
                 >
                   <Text style={s.smallTxt}>+ Add set</Text>
                 </TouchableOpacity>
-              </View>
+              </ExerciseCard>
             );
           })}
 
@@ -206,7 +208,6 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
         onClose={() => setPicker(null)}
         onPick={(n) => (picker?.replaceId ? replaceExercise(picker.replaceId, n) : addExercise(n))}
       />
-      {infoName && <ExerciseInfoSheet name={infoName} onClose={() => setInfoName(null)} />}
       {reordering && (
         <ReorderModal
           items={exercises}

@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput,
   TouchableOpacity, Vibration, View,
 } from 'react-native';
-import { ExerciseInfoSheet } from '@/components/ExerciseInfoSheet';
+import { ExerciseCard, HOLD_MS } from '@/components/ExerciseCard';
 import { ExerciseMenu } from '@/components/ExerciseMenu';
 import { NoteField } from '@/components/NoteField';
 import { RangeInputs, ValueInput } from '@/components/inputs';
@@ -35,9 +36,10 @@ type SetRowProps = {
   onChange: (patch: Partial<LoggedSet>) => void;
   onToggle: () => void;
   onDelete: () => void;
+  onHold?: () => void;
 };
 
-function SetRow({ index, number, range, set, prev, onChange, onToggle, onDelete }: SetRowProps) {
+function SetRow({ index, number, range, set, prev, onChange, onToggle, onDelete, onHold }: SetRowProps) {
   const { unit, show } = useAppStore();
 
   return (
@@ -46,15 +48,15 @@ function SetRow({ index, number, range, set, prev, onChange, onToggle, onDelete 
         <SetTypeButton type={set.type} number={number} onChange={(type) => onChange({ type })} />
         <Text style={s.prev} numberOfLines={1}>{prev ? `${show(prev.weight)}×${prev.reps}` : '–'}</Text>
         <ValueInput
-          set={set} prev={prev} field="weight" done={set.done} style={s.cell} onChange={onChange}
+          onHold={onHold} set={set} prev={prev} field="weight" done={set.done} style={s.cell} onChange={onChange}
           label={`Set ${index + 1} weight in ${unit}`}
         />
         {/* Rep range: show the target until the set is checked, then the reps actually done. */}
         {range && !set.done ? (
-          <RangeInputs index={index} set={set} prev={prev} cellStyle={s.cell} onChange={onChange} />
+          <RangeInputs onHold={onHold} index={index} set={set} prev={prev} cellStyle={s.cell} onChange={onChange} />
         ) : (
           <ValueInput
-            set={set} prev={prev} field="reps" done={set.done} style={[s.cell, range && { flex: 1.4 }]}
+            onHold={onHold} set={set} prev={prev} field="reps" done={set.done} style={[s.cell, range && { flex: 1.4 }]}
             onChange={onChange} label={`Set ${index + 1} reps`}
           />
         )}
@@ -79,7 +81,6 @@ export function ActiveWorkout() {
   const [now, setNow] = useState(Date.now());
   // the exercise picker adds a new exercise, or replaces the one with this id
   const [picker, setPicker] = useState<{ replaceId?: string } | null>(null);
-  const [infoName, setInfoName] = useState<string | null>(null);
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const [reordering, setReordering] = useState(false);
   // Rep-range sets ask how many reps were actually done when they're checked off.
@@ -238,10 +239,11 @@ export function ActiveWorkout() {
           const prevSets = lastPerformance(e.name);
           const numbers = setNumbers(e.sets);
           const range = !!e.repRange;
+          const hold = w.exercises.length > 1 ? () => setReordering(true) : undefined;
           return (
-            <View key={e.id} style={s.card}>
+            <ExerciseCard key={e.id} style={s.card} onHold={hold}>
               <View style={s.exHead}>
-                <TouchableOpacity style={{ flex: 1 }} onPress={() => setInfoName(e.name)} accessibilityLabel={`Show muscles for ${e.name}`}>
+                <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push({ pathname: '/exercise', params: { name: e.name } })} onLongPress={hold} delayLongPress={HOLD_MS} accessibilityLabel={`Show muscles for ${e.name}`}>
                   <Text style={s.exName}>{e.name}</Text>
                 </TouchableOpacity>
                 <ExerciseMenu
@@ -280,12 +282,13 @@ export function ActiveWorkout() {
                   onChange={(patch) => patchSet(e.id, set.id, patch)}
                   onToggle={() => toggle(e.id, set, range, prevSets?.[i])}
                   onDelete={() => removeSet(e.id, set.id)}
+                  onHold={hold}
                 />
               ))}
               <TouchableOpacity style={[s.smallBtn, { marginTop: 8 }]} onPress={() => addSet(e.id)}>
                 <Text style={s.smallTxt}>+ Add set</Text>
               </TouchableOpacity>
-            </View>
+            </ExerciseCard>
           );
         })}
 
@@ -320,7 +323,6 @@ export function ActiveWorkout() {
         onClose={() => setPicker(null)}
         onPick={(name) => (picker?.replaceId ? replaceExercise(picker.replaceId, name) : addExercise(name))}
       />
-      {infoName && <ExerciseInfoSheet name={infoName} onClose={() => setInfoName(null)} />}
 
       {reordering && (
         <ReorderModal

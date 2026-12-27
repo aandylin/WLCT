@@ -8,6 +8,22 @@ const webSwipe = Platform.OS === 'web'
   ? ({ touchAction: 'pan-y', userSelect: 'none' } as unknown as ViewStyle)
   : null;
 
+// With a mouse the row moves along with the pointer, so the browser counts a swipe as a click
+// on whatever was under it (a number box, the checkmark...). Swallow that one click.
+function ignoreNextClick() {
+  if (Platform.OS !== 'web') return;
+  const swallow = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  window.addEventListener('click', swallow, true);
+  const stop = () => {
+    window.removeEventListener('pointerup', stop, true);
+    setTimeout(() => window.removeEventListener('click', swallow, true), 50);
+  };
+  window.addEventListener('pointerup', stop, true);
+}
+
 type Props = { onDelete: () => void; label: string; children: React.ReactNode };
 
 // Drag a row left to reveal a red Delete button. Drag right to hide it again.
@@ -24,10 +40,12 @@ export function SwipeToDelete({ onDelete, label, children }: Props) {
       const offset = (dx: number) => (open.current ? -WIDTH : 0) + dx;
       return PanResponder.create({
         // Capture only clearly horizontal drags, so taps and typing still reach the inputs.
-        onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
         onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: ignoreNextClick,
         onPanResponderMove: (_, g) => x.setValue(Math.max(-WIDTH, Math.min(0, offset(g.dx)))),
-        onPanResponderRelease: (_, g) => settle(offset(g.dx) < -WIDTH / 2),
+        // a quick flick counts, even if it's short
+        onPanResponderRelease: (_, g) => settle(g.vx < -0.3 || (g.vx <= 0.3 && offset(g.dx) < -WIDTH / 2)),
         onPanResponderTerminate: () => settle(open.current),
       });
     })(),
