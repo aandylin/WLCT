@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, TextStyle, TouchableOpacity } from 'react-native';
 import { C } from '@/lib/theme';
 
 type Props = { value?: string; exercise: string; onChange: (note: string) => void };
@@ -20,7 +20,8 @@ export function NoteField({ value, exercise, onChange }: Props) {
 
   return (
     <TextInput
-      style={s.input}
+      // the exercise card blocks text selection on web; typing needs it back
+      style={[s.input, Platform.OS === 'web' && ({ userSelect: 'text' } as unknown as TextStyle)]}
       value={value ?? ''}
       onChangeText={onChange}
       onFocus={() => setEditing(true)}
