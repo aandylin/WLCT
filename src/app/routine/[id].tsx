@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ExerciseCard, HOLD_MS } from '@/components/ExerciseCard';
+import { PlateButton } from '@/components/PlateCalculator';
 import { ExerciseMenu } from '@/components/ExerciseMenu';
 import { NoteField } from '@/components/NoteField';
 import { RangeInputs, ValueInput } from '@/components/inputs';
@@ -144,7 +145,7 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
             const range = !!e.repRange;
             const hold = exercises.length > 1 ? () => setReordering(true) : undefined;
             return (
-              <ExerciseCard key={e.id} style={s.card} onHold={hold}>
+              <ExerciseCard key={e.id} name={e.name} style={s.card} onHold={hold}>
                 <View style={s.exHead}>
                   <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push({ pathname: '/exercise', params: { name: e.name } })} onLongPress={hold} delayLongPress={HOLD_MS} accessibilityLabel={`Show muscles for ${e.name}`}>
                     <Text style={s.exName}>{e.name}</Text>
@@ -202,6 +203,7 @@ function Editor({ routineId, presetFolder }: { routineId: string; presetFolder: 
         </ScrollView>
       </KeyboardAvoidingView>
 
+      <PlateButton />
       <ExercisePicker
         visible={picker !== null}
         title={picker?.replaceId ? 'Replace exercise' : 'Add exercise'}

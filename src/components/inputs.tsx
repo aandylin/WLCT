@@ -1,9 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import { Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, TextStyle, View } from 'react-native';
 import { clearValue, enterValue, isEntered, shownValue, SetField, SetPatch, SetValues } from '@/lib/sets';
 import { C } from '@/lib/theme';
 import { useAppStore } from '@/store/AppStore';
 import { HOLD_MS } from './ExerciseCard';
+import { hidePlateButton, PlateContext, showPlateButton, usesPlates } from './PlateCalculator';
 
 // The row around the box blocks text selection on web; typing needs it back.
 const webSelectable = Platform.OS === 'web' ? ({ userSelect: 'text' } as unknown as TextStyle) : null;
@@ -30,6 +31,7 @@ export function ValueInput({ set, field, prev, done, style, label, onChange, onH
   const white = done || isEntered(set, field) || (draft !== null && draft !== '');
   const input = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
+  const exercise = useContext(PlateContext);
   // the outer box takes the layout; the text field fills it
   const { flex, marginHorizontal, minWidth, ...look } = StyleSheet.flatten(style);
 
@@ -45,10 +47,22 @@ export function ValueInput({ set, field, prev, done, style, label, onChange, onH
         onFocus={() => {
           setFocused(true);
           if (!white) setDraft('');
+          if (weight && usesPlates(exercise)) {
+            showPlateButton({
+              name: exercise,
+              value: show(value),
+              apply: (n) => {
+                input.current?.blur();
+                setDraft(null);
+                onChange(enterValue(set, field, toKg(n)));
+              },
+            });
+          } else hidePlateButton();
         }}
         onBlur={() => {
           setFocused(false);
           setDraft(null);
+          hidePlateButton();
         }}
         onChangeText={(t) => {
           setDraft(t);
