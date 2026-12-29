@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import Svg, { Circle, Ellipse, Line, Path } from 'react-native-svg';
+import Svg, { Circle, Ellipse, G, Line, Path } from 'react-native-svg';
 import { C } from '@/lib/theme';
 
 type V = number[]; // x (side), y (up), z (forward)
@@ -25,8 +25,8 @@ const MOVES: [RegExp, Pose, Pose][] = [
   [/pulldown|pull-up|chin/i, P({ el: [28, 168, 0], ha: [34, 196, 0] }), P({ el: [36, 116, -6], ha: [32, 144, 4] })],
   [/row|face pull/i, bent([20, 84, 42], [20, 58, 44]), bent([30, 110, 10], [22, 88, 24])],
   [/deadlift/i, P(), P({ sh: [18, 98, 46], hi: [10, 72, -20], kn: [14, 40, 10], el: [20, 70, 46], ha: [20, 42, 42] })],
-  [/squat|lunge|leg press/i, P({ el: [34, 118, -8], ha: [30, 142, -4] }),
-    P({ sh: [18, 102, 8], hi: [12, 44, -24], kn: [22, 44, 20], el: [34, 80, 0], ha: [30, 104, 4] })],
+  [/squat|lunge|leg press/i, P({ el: [34, 118, -8], ha: [30, 142, -4], kn: [18, 42, 2], ft: [22, 4, 0] }),
+    P({ sh: [18, 102, 8], hi: [12, 44, -24], kn: [32, 46, 18], ft: [22, 4, 0], el: [34, 80, 0], ha: [30, 104, 4] })],
   [/hip thrust/i, lie({ hi: [10, 24, 26] }), lie({ hi: [10, 56, 30] })],
   [/push-up|dip/i, prone(66, [22, 36, 42]), prone(34, [36, 26, 26])],
   [/plank/i, prone(44, [22, 6, 40]), prone(47, [22, 6, 40])],
@@ -65,17 +65,32 @@ export function Mannequin({ name, primary, secondary }: { name: string; primary?
   const L = side(-1);
   const R = side(1);
   const color = (groups: string[], base: string) =>
-    primary === 'Full Body' || groups.includes(primary ?? '') ? C.accent
-      : groups.some((g) => secondary.includes(g)) ? '#b0663f' : base;
+    primary === 'Full Body' || groups.includes(primary ?? '') ? '#d9481f'
+      : groups.some((g) => secondary.includes(g)) ? '#e8906c' : base;
 
   const parts: { z: number; el: React.ReactElement }[] = [];
-  const limb = (key: string, p: V, q: V, w: number, groups: string[], base: string) =>
+  const stroke = (key: string, p: V, q: V, w: number, c: string, opacity = 1) =>
+    <Line key={key} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} strokeWidth={w} strokeLinecap="round" stroke={c} strokeOpacity={opacity} />;
+  // outline, limb, a bulging muscle belly, then two pale fibre lines for a sculpted look
+  const limb = (key: string, p: V, q: V, w: number, groups: string[], base: string) => {
+    const from = mix(p, q, 0.18);
+    const to = mix(p, q, 0.68);
+    const nudge = (v: V, d: number) => [v[0] + d, v[1], v[2]];
     parts.push({
       z: (p[2] + q[2]) / 2,
-      el: <Line key={key} x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} strokeWidth={w} strokeLinecap="round" stroke={color(groups, base)} />,
+      el: (
+        <G key={key}>
+          {stroke('o', p, q, w + 1.5, '#8f929a')}
+          {stroke('b', p, q, w, base)}
+          {stroke('m', from, to, w * 1.2, color(groups, base))}
+          {stroke('f1', nudge(from, -w * 0.18), nudge(to, -w * 0.18), 1.2, '#fff', 0.55)}
+          {stroke('f2', nudge(from, w * 0.2), nudge(to, w * 0.2), 0.8, '#fff', 0.35)}
+        </G>
+      ),
     });
+  };
   [L, R].forEach((s, i) => {
-    const base = s.sh[2] > (i ? L : R).sh[2] ? '#8a93a6' : '#646c7e'; // near side lighter
+    const base = s.sh[2] > (i ? L : R).sh[2] ? '#d3d5da' : '#b9bcc4'; // near side lighter
     limb(`ua${i}`, s.sh, s.el, 11, ['Biceps', 'Triceps'], base);
     limb(`fa${i}`, s.el, s.ha, 8, ['Forearms'], base);
     limb(`th${i}`, s.hi, s.kn, 15, ['Quads', 'Hamstrings'], base);
@@ -92,21 +107,31 @@ export function Mannequin({ name, primary, secondary }: { name: string; primary?
   const quad = (key: string, pts: V[], groups: string[]) =>
     parts.push({
       z: waist[2],
-      el: <Path key={key} d={`M${pts.map((p) => `${p[0]} ${p[1]}`).join('L')}Z`} fill={color(groups, '#757e91')} stroke={color(groups, '#757e91')} strokeWidth={9} strokeLinejoin="round" />,
+      el: <Path key={key} d={`M${pts.map((p) => `${p[0]} ${p[1]}`).join('L')}Z`} fill={color(groups, '#cdd0d6')} stroke={color(groups, '#cdd0d6')} strokeWidth={9} strokeLinejoin="round" />,
     });
   quad('belly', [wl, wr, R.hi, L.hi], ['Abs']);
   quad('upper', [L.sh, R.sh, wr, wl], ['Chest', 'Back']);
   const head = mix(low, top, 1.34);
-  parts.push({ z: head[2], el: <Circle key="head" cx={head[0]} cy={head[1]} r={12} fill="#8a93a6" /> });
+  parts.push({ z: head[2], el: <Circle key="head" cx={head[0]} cy={head[1]} r={12} fill="#d3d5da" stroke="#8f929a" /> });
   parts.sort((x, y) => x.z - y.z);
 
   const bar = /barbell|ez bar|smith/i.test(name);
   const ext = (p: V, q: V) => mix(p, q, 1.5);
   return (
     <Svg width="100%" height={260} viewBox="0 0 220 230" accessibilityLabel={`Animation of ${name}`}>
-      <Ellipse cx={110} cy={216} rx={80} ry={8} fill="#232833" />
+      <Ellipse cx={110} cy={216} rx={80} ry={8} fill="#dcdce0" />
       {parts.map((p) => p.el)}
-      {bar && <Line x1={ext(R.ha, L.ha)[0]} y1={ext(R.ha, L.ha)[1]} x2={ext(L.ha, R.ha)[0]} y2={ext(L.ha, R.ha)[1]} stroke="#e8e9ec" strokeWidth={4} strokeLinecap="round" />}
+      {bar && (
+        <G>
+          {stroke('bar', ext(R.ha, L.ha), ext(L.ha, R.ha), 4, '#8d9097')}
+          {[ext(R.ha, L.ha), ext(L.ha, R.ha)].map((p, i) => (
+            <G key={i}>
+              <Ellipse cx={p[0]} cy={p[1]} rx={8} ry={23} fill="#17181b" stroke="#55575e" />
+              <Ellipse cx={p[0]} cy={p[1]} rx={3} ry={8} fill="#55575e" />
+            </G>
+          ))}
+        </G>
+      )}
       {/dumbbell/i.test(name) && [L, R].map((s, i) => <Circle key={i} cx={s.ha[0]} cy={s.ha[1]} r={7} fill="#e8e9ec" />)}
     </Svg>
   );

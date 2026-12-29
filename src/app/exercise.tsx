@@ -28,7 +28,7 @@ export default function ExerciseScreen() {
         <Text style={{ flex: 1, color: C.text, fontSize: 20, fontWeight: '800', marginLeft: 8 }}>{name}</Text>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-        <View style={{ backgroundColor: C.card, borderRadius: 14 }}>
+        <View style={{ backgroundColor: '#f4f4f5', borderRadius: 14 }}>
           <Mannequin name={name} primary={info?.primary} secondary={info?.secondary ?? []} />
         </View>
         {!info && (

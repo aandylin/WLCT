@@ -6,6 +6,7 @@ import {
   TouchableOpacity, Vibration, View,
 } from 'react-native';
 import { ExerciseCard, HOLD_MS } from '@/components/ExerciseCard';
+import { PlateButton } from '@/components/PlateCalculator';
 import { ExerciseMenu } from '@/components/ExerciseMenu';
 import { NoteField } from '@/components/NoteField';
 import { RangeInputs, ValueInput } from '@/components/inputs';
@@ -241,7 +242,7 @@ export function ActiveWorkout() {
           const range = !!e.repRange;
           const hold = w.exercises.length > 1 ? () => setReordering(true) : undefined;
           return (
-            <ExerciseCard key={e.id} style={s.card} onHold={hold}>
+            <ExerciseCard key={e.id} name={e.name} style={s.card} onHold={hold}>
               <View style={s.exHead}>
                 <TouchableOpacity style={{ flex: 1 }} onPress={() => router.push({ pathname: '/exercise', params: { name: e.name } })} onLongPress={hold} delayLongPress={HOLD_MS} accessibilityLabel={`Show muscles for ${e.name}`}>
                   <Text style={s.exName}>{e.name}</Text>
@@ -317,6 +318,7 @@ export function ActiveWorkout() {
         </View>
       )}
 
+      <PlateButton />
       <ExercisePicker
         visible={picker !== null}
         title={picker?.replaceId ? 'Replace exercise' : 'Add exercise'}
