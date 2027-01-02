@@ -15,6 +15,17 @@ const m = (primary: string, ...secondary: string[]): Info => ({ primary, seconda
 
 // Starter library: name -> muscles worked.
 const LIBRARY: Record<string, Info> = {
+  'Squat (Dumbbell)': m('Quads', 'Glutes'),
+  'Romanian Deadlift (Dumbbell)': m('Hamstrings', 'Glutes'),
+  'Squat (Bodyweight)': m('Quads', 'Glutes'),
+  'Lunge (Bodyweight)': m('Quads', 'Glutes'),
+  'Glute Bridge (Bodyweight)': m('Glutes', 'Hamstrings'),
+  'Pike Push-up (Bodyweight)': m('Shoulders', 'Triceps'),
+  'Inverted Row (Bodyweight)': m('Back', 'Biceps'),
+  'Superman (Bodyweight)': m('Back', 'Glutes'),
+  'Calf Raise (Dumbbell)': m('Calves'),
+  'Calf Raise (Bodyweight)': m('Calves'),
+  'Crunch (Bodyweight)': m('Abs'),
   'Bench Press (Barbell)': m('Chest', 'Triceps', 'Shoulders'),
   'Incline Bench Press (Barbell)': m('Chest', 'Shoulders', 'Triceps'),
   'Bench Press (Dumbbell)': m('Chest', 'Triceps', 'Shoulders'),
