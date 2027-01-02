@@ -72,7 +72,7 @@ export function RoutineList() {
         </TouchableOpacity>
         <TouchableOpacity
           style={s.action}
-          onPress={() => notify('Explore is coming next', 'Ready-made programs like push/pull/legs and the Arnold split arrive in the next phase.')}
+          onPress={() => router.push('/explore')}
         >
           <Ionicons name="compass-outline" size={18} color={C.text} />
           <Text style={s.actionTxt}>Explore</Text>
